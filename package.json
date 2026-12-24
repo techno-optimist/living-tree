@@ -1,0 +1,38 @@
+{
+  "name": "living-tree",
+  "version": "1.0.0",
+  "description": "Turn your family tree into a living tree of light. One offline web page, made in your browser.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check": "node scripts/check-page.mjs",
+    "test": "node --test",
+    "sample": "node scripts/make-sample.mjs",
+    "import": "node scripts/import.mjs",
+    "film": "node scripts/film.mjs",
+    "coast": "node src/journeys/make-coast.mjs",
+    "lanes": "node src/journeys/make-lanes.mjs"
+  },
+  "dependencies": {
+    "@fontsource/atkinson-hyperlegible": "^5.3.1",
+    "@fontsource/im-fell-english": "^5.3.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "puppeteer-core": "^26.3.0",
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "homepage": "https://techno-optimist.github.io/living-tree/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/techno-optimist/living-tree.git"
+  },
+  "bugs": "https://github.com/techno-optimist/living-tree/issues"
+}

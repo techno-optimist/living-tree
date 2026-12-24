@@ -1,0 +1,94 @@
+// Every person in these tests is invented.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {parseGedcom} from '../src/import/gedcom.js';
+import {findLiving, protect, scrub, nameFinder, guard, plainName, livingName, storyKeeper} from '../src/import/privacy.js';
+import {readTree} from '../src/import/open.js';
+import {createWork} from '../src/maker/work.js';
+
+const now = 2026, P = (id, o = {}) => ({id, name: id, sex: 'U', birth: '', death: '', burial: '', parents: [], spouses: [], sources: [], conflicts: [], x: {}, ...o});
+const live = (list, o) => [...findLiving(list, {now, ...o})].sort();
+const load = async () => { const r = await parseGedcom(new Uint8Array(fs.readFileSync(new URL('./fixtures/family-551.ged', import.meta.url)))); return {r, of: n => r.people.find(p => p.name.startsWith(n)).id}; };
+
+test('who may be living', () => {
+  assert.deepEqual(live([P('young', {birth: '3 Feb 1951'}), P('old', {birth: '1850'}), P('died', {birth: '1990', death: '2001'}), P('buried', {birth: '1990', burial: 'Hill'}), P('said', {x: {dead: true}}), P('nothing')]), ['nothing', 'young']);
+  assert.deepEqual(live([P('edge', {birth: '1916'}), P('past', {birth: '1915'}), P('about', {birth: 'about 1910'}), P('before', {birth: 'before 1950'}), P('between', {birth: 'between 1900 and 1920'}), P('after', {birth: 'after 1800'})]), ['about', 'after', 'before', 'between', 'edge']);
+});
+test('no dates: the family around them tells, and when unsure they count as living', () => {
+  assert.deepEqual(live([P('gran'), P('kid', {birth: '1880', parents: ['gran']})]), []); // the mother of someone born in 1880
+  assert.deepEqual(live([P('mum'), P('kid', {birth: '1960', parents: ['mum']})]), ['kid', 'mum']);
+  assert.deepEqual(live([P('dad', {birth: '1700'}), P('kid', {parents: ['dad']}), P('mate', {spouses: [{id: 'kid'}]})]), []);
+  assert.deepEqual(live([P('a', {x: {seen: 1880}}), P('b', {x: {wed: 1990}}), P('c', {spouses: [{id: 'd', married: '1870'}]}), P('d')]), ['b']);
+  assert.deepEqual(live([P('slip', {birth: '1800'}), P('kid', {birth: '1990', parents: ['slip']})]), ['kid', 'slip']); // 1800 is a slip for 1980 or so
+  const ring = [P('a', {birth: 'before 1950', parents: ['b']}), P('b', {parents: ['a']})]; assert.ok(live(ring).length <= 2); // bad data must not hang
+});
+test('what a person tells us wins, and private records stay private', () => {
+  const l = [P('a', {birth: '1960'}), P('b', {birth: '1850'}), P('c', {birth: '1700', death: '1750', x: {dead: true, says: 'private'}}), P('d', {living: false, birth: '1970'})];
+  assert.deepEqual(live(l), ['a', 'c', 'd']); assert.deepEqual(live(l, {over: {a: 'passed', b: 'living'}}), ['b', 'c', 'd']); assert.deepEqual(live(l, {trust: true}), ['a', 'c']);
+});
+test('contact details go, history stays', () => {
+  for (const [a, b] of [['Write to a.b@example.org today', 'Write to today'], ['Phone: +1 (555) 013-7788.', '.'], ['Call 555-013-2244 now', 'now'], ['SSN 000-12-3456', ''], ['He lives at 12 High Street, Apt 4 in town', 'He lives at in town'], ['P.O. Box 991, Hill', ', Hill'], ['a (at) example (dot) org', '']]) assert.equal(scrub(a), b, a);
+  for (const s of ['Lived there 1850-1860, then 1861 to 1872.', 'Born 12 Mar 1871 at Hill Farm', 'Regiment 1234, page 56/78', 'She had 12 children and 40 sheep', 'Film 007645123, image 4']) assert.equal(scrub(s), s === 'Film 007645123, image 4' ? 'Film, image 4' : s);
+  const f = nameFinder([P('x', {name: 'Maren Elise Thornquist', x: {given: 'Maren Elise', surname: 'Thornquist'}}), P('y', {name: 'Old Thornquist'})], new Set(['x'])); assert.ok(f('her girl Maren Thornquist')); assert.ok(f('Thornquist, Maren, 1988')); assert.ok(!f('Old Thornquist of the hill'));
+});
+
+const PRIVATE = ['1988', '17 Sep', '1951', '3 Feb', 'Zellwick', 'Old Mill', '4417', 'Quillon', '90817', '7788', 'maren.private', 'example.org', '000-12', 'zebra', 'swim at dawn', 'maren-face', 'Birth certificate', '2244', '1978', '20 May', '2019'];
+test('nothing private about a living person is left, whatever is chosen', async () => {
+  const {r, of} = await load(), living = findLiving(r.people, {now}); assert.deepEqual([...living].sort(), [of('Maren'), of('Anders')].sort());
+  for (const mode of ['names', 'first', 'living']) for (const notes of [false, true]) {
+    const {raw} = protect({config: {heart: [of('Anders'), of('Ruth')]}, people: r.people, photos: {portraits: {[of('Maren')]: 'data:image/jpeg;base64,AAAA'}, gallery: [{id: 'g', src: 'x', caption: 'c', people: [of('Maren')]}]}}, {living, mode, notes}), s = JSON.stringify(raw);
+    for (const bad of PRIVATE) assert.ok(!s.toLowerCase().includes(bad.toLowerCase()), mode + ' ' + notes + ' leaks ' + bad); assert.ok(!s.includes('"x"')); assert.ok(!raw.photos?.portraits || !Object.keys(raw.photos.portraits).length);
+    const maren = raw.people.find(p => p.id === of('Maren')); assert.equal(maren.name, {names: 'Maren Elise Thornquist', first: 'Maren', living: 'Living'}[mode]); assert.deepEqual(maren.parents, [of('Anders'), of('Ruth')]); assert.equal(maren.living, true);
+    if (mode !== 'names') assert.ok(!s.includes('Maren Elise') && !s.includes('Anders Olaf')); const ruth = raw.people.find(p => p.id === of('Ruth')); assert.equal(ruth.birth, '9 Jun 1953'); assert.deepEqual(ruth.spouses, [{id: of('Anders')}]); assert.equal(ruth.bio.includes('She sang alto'), notes); assert.equal(ruth.bio.includes('baked for the whole street'), notes); assert.ok(raw.people.find(p => p.name === 'Olaf Thornquist').sources.length);
+  }
+});
+test('ids made of names and years are replaced everywhere for living people', () => {
+  const t = readTree({config: {heart: ['tess-moss-1980', 'old-moss-1850'], made: 1}, people: [{id: 'tess-moss-1980', name: 'Tess Moss', sex: 'F', living: true, birth: '1980', bio: 'secret', parents: ['old-moss-1850']}, {id: 'old-moss-1850', name: 'Old Moss', sex: 'M', birth: '1850', living: false, bio: 'Tess Moss was born in 1980. He kept bees.'}], story: {chapters: [{id: 'c', year: 1850, title: 'T', lines: ['Tess Moss came in 1980.', 'And bees.'], focus: ['tess-moss-1980']}]}, journeys: {places: {}, births: [{id: 'tess-moss-1980', place: 'Hill'}], journeys: [{id: 'j', who: ['tess-moss-1980']}]}, voice: {'c-0': ['data:', 1]}}), living = findLiving(t.people, {now, trust: t.trust});
+  const {raw} = protect({...t}, {living, mode: 'living'}), s = JSON.stringify(raw); assert.ok(!/tess|1980|secret|Hill/i.test(s), s); assert.equal(raw.config.heart[0], raw.people[0].id); assert.deepEqual(raw.people[0].parents, ['old-moss-1850']); assert.equal(raw.people[1].bio, 'He kept bees.'); assert.deepEqual(raw.voice, {}); assert.deepEqual(raw.story.chapters[0].focus, [raw.people[0].id]);
+});
+
+// ---- what other people's files do ----
+const ged = (...rows) => parseGedcom('0 HEAD\n1 GEDC\n2 VERS 5.5.1\n' + rows.join('\n') + '\n0 TRLR\n'), born = '1 BIRT\n2 DATE 17 SEP 1988\n2 PLAC Quillon';
+const made = async (rows, set = {}) => { const t = await ged(...rows), w = createWork(); w.begin(t); w.set({scope: 'all', ...set}, 'x'); return {out: w.compose(), w, t}; };
+test('a death that says somebody is alive is not a death', async () => {
+  for (const d of ['(still living)', 'Not dead', 'LIVING in 2010', '(alive 2019)', '(Not deceased)', '(lives in Quillon)', 'N/A', '-', 'Living']) { const {out} = await made(['0 @I1@ INDI', '1 NAME Maren /Thornquist/', born, '1 DEAT', '2 DATE ' + d]), s = JSON.stringify(out.raw); assert.equal(out.raw.people[0].living, true, d); assert.ok(!/1988|Quillon|2010|2019/.test(s), d + ' ' + s); }
+  for (const d of ['1 DEAT\n2 NOTE Still living in 2020', '1 DEAT', '1 DEAT\n2 SOUR @S1@', '1 DEAT\n2 PLAC Living']) assert.equal((await made(['0 @I1@ INDI', '1 NAME Maren /Thornquist/', born, d])).out.raw.people[0].living, true, d);
+  for (const d of ['1 DEAT Y', '1 DEAT\n2 DATE 12 MAR 2001', '1 DEAT\n2 DATE UNKNOWN', '1 DEAT\n2 PLAC Hill', '1 DEAT\n2 AGE 12', '1 DEAT\n2 DATE 2001\n2 NOTE His wife is still living', '1 DEAT\n2 DATE (no longer living)']) assert.equal((await made(['0 @I1@ INDI', '1 NAME Maren /Thornquist/', born, d])).out.raw.people[0].living, false, d);
+  assert.equal((await made(['0 @I1@ INDI', '1 NAME Old /Moss/', '1 BIRT', '2 DATE 1800', '1 DEAT', '2 DATE living in 1850'])).out.raw.people[0].living, false);
+  for (const death of ['no', 'None', '?', 'still living']) assert.deepEqual(live([P('a', {birth: '1988', death}), P('b', {birth: '1988', death: '2001'})]), ['a'], death);
+  assert.deepEqual(live([P('constructor', {birth: '1988'})]), ['constructor']); // an odd id is not an answer from the family
+});
+test('a living person’s name gives nothing else away', () => {
+  for (const [a, b] of [['Ann (1990) Thornquist', 'Ann Thornquist'], ['Bo Moss b. 17 Sep 1988 Quillon', 'Bo Moss'], ['Bo Moss born Sep 1988', 'Bo Moss'], ['Bo Moss, 1988', 'Bo Moss'], ['Bo Moss (born in Quillon)', 'Bo Moss'], ['Bo Moss, lives in Quillon', 'Bo Moss'], ['Bo Moss 3rd', 'Bo Moss 3rd'], ['Bo (Bob) Moss', 'Bo (Bob) Moss'], ['Ann May', 'Ann May'], ['Ann Moss (born Hill)', 'Ann Moss (born Hill)']]) assert.equal(plainName(a), b, a);
+  assert.equal(livingName(P('x', {name: '1988'}), 'names'), 'Living'); assert.equal(livingName(P('x', {name: 'Ann(1990) Moss'}), 'first'), 'Ann');
+});
+test('stories told about the dead do not tell about the living', async () => {
+  const fam = note => ['0 @I1@ INDI', '1 NAME Olaf /Thornquist/', '1 SEX M', '1 BIRT', '2 DATE 1920', '1 DEAT', '2 DATE 1999', '1 FAMS @F1@', '1 NOTE ' + note, '0 @I2@ INDI', '1 NAME Maren /Thornquist/', '1 SEX F', born, '1 FAMC @F1@', '0 @F1@ FAM', '1 HUSB @I1@', '1 CHIL @I2@'], told = async n => (await made(fam(n), {notes: true})).out.raw.people[0].bio;
+  for (const n of ['Survived by his daughter Maren, born 17 Sep 1988, a nurse at Quillon Hospital.', 'Maren Thornquist is his daughter. She was born 17 Sep 1988 and is a nurse at Quillon Hospital.', 'His daughter Maren Smith (born 1988) lives in Quillon.', 'Maren E. J. K. L. Thornquist born 1988', 'Maren’s home is in Quillon.', 'A daughter was born in 1988. She is a nurse.']) assert.equal(await told(n), '', n);
+  assert.equal(await told('Maren is his daughter. She is a nurse. He kept bees. Olaf sang in May 1950.'), 'He kept bees. Olaf sang in May 1950.');
+  assert.equal(await told('He was born in 1920. He met Mr. Moss in 1950.'), 'He was born in 1920. He met Mr. Moss in 1950.');
+  const old = [P('a', {name: 'Ada Moss', birth: '1850', death: '1900'}), P('z', {name: 'Zed Hill', birth: '1990'})], k = storyKeeper(old, new Set(['z']), {now}); assert.equal(k.tell('a', 'Survived by two sons. She sang.'), 'Survived by two sons. She sang.'); // long ago, so it is history
+});
+const kid = {id: 'k', name: 'Maren Thornquist', birth: '17 Sep 1988', birthPlace: 'Quillon', parents: ['o']}, olaf = {id: 'o', name: 'Olaf Thornquist', birth: '1900', death: '1970', living: false}, px = 'data:image/png;base64,iVBORw0KGgo=';
+const again = (raw, set) => { const w = createWork(); w.begin(readTree(raw)); if (set) w.set(set, 'x'); return w.compose(); };
+test('a tree file brought back in keeps only the fields a tree has', () => {
+  const o = again({config: {heart: ['o'], note: 'Quillon'}, people: [kid, olaf], photos: {gallery: [{id: 'g', src: px, caption: 'Maren Thornquist, born 17 Sep 1988, Quillon', short: 'Maren 1988', secretField: 'Quillon', people: ['o']}]}, book: [{title: 'Bees', text: 'He kept bees.', hidden: 'Quillon'}, {title: 'More', text: 'Maren Thornquist was here.'}],
+    story: {extra: 'Quillon', chapters: [{id: 'c', year: 1900, title: 'Bees', lines: ['Maren Thornquist is a nurse.', 'He kept bees.', 'And a boat.'], acts: {1: 'pulse'}, hold: {1: 3}, quote: {text: 'I am Maren Thornquist, 1988', by: 'M'}, focus: ['o'], odd: 'Quillon'}, {id: 'd', year: 1988, title: 'Maren Thornquist, 1988', lines: ['Hello.']}, {id: 'e', year: 1920, title: 'The boat', lines: ['It was blue.'], acts: {0: 'pulse'}}]}, voice: {'c-0': ['data:audio/mp4;base64,AA', 1], 'e-0': ['data:audio/mp4;base64,AA', 1], 'e-9x': ['data:audio/mp4;base64,AA', 1], 'z-0': ['data:audio/mp4;base64,AA', 1]},
+    journeys: {places: {q: {name: 'Quillon', lat: 1, lon: 1}, h: {name: 'Hill', lat: 2, lon: 2, odd: 'Quillon'}, t: {name: 'Tarn', lat: 3, lon: 3}}, births: [{id: 'k', place: 'Quillon', lat: 1, lon: 1}, {id: 'o', place: 'Hill', lat: 2, lon: 2}], journeys: [{id: 'j', who: ['o', 'k'], path: ['q', 'h'], title: 'Maren Thornquist goes to Quillon', line: ''}, {id: 'i', who: ['o'], path: ['h', 't'], title: 'Olaf goes', line: 'By boat.', year: 1930, odd: 'Quillon'}]}}), s = JSON.stringify(o.raw);
+  assert.ok(!/1988|Quillon|secretField|odd|hidden|nurse/.test(s), s); assert.equal(o.captions, 1); assert.deepEqual(o.pages, [2]); assert.equal(o.raw.book[1].text, 'Maren Thornquist was here.');
+  assert.deepEqual(o.raw.story.chapters.map(c => c.id), ['c', 'e']); assert.deepEqual(o.raw.story.chapters[0].lines, ['He kept bees.', 'And a boat.']); for (const k of ['acts', 'hold', 'quote']) assert.equal(o.raw.story.chapters[0][k], undefined); assert.deepEqual(o.raw.story.chapters[1].acts, {0: 'pulse'}); assert.deepEqual(Object.keys(o.raw.voice), ['e-0']);
+  assert.deepEqual(o.raw.journeys.journeys.map(j => j.id), ['i']); assert.deepEqual(Object.keys(o.raw.journeys.places), ['h', 't']); assert.deepEqual(o.raw.journeys.births.map(b => b.id), ['o']);
+});
+test('a film goes when it would name people who are now left out', () => {
+  const raw = {config: {heart: ['o'], made: 1, shows: 'names'}, people: [kid, olaf, {id: 'r', name: 'Ruth Hill', birth: '1950', living: false, spouses: [{id: 'o'}]}], story: {chapters: [{id: 'c', year: 1900, title: 'One child', lines: ['They had one child: Maren.'], focus: ['o', 'k']}]}, voice: {'c-0': ['data:audio/mp4;base64,AA', 1]}};
+  assert.equal(again(raw).raw.story.chapters.length, 1); for (const set of [{mode: 'living'}, {mode: 'first'}, {over: {r: 'living'}}]) { const {raw: o} = again(raw, set); assert.equal(o.story, undefined); assert.equal(o.voice, undefined); }
+});
+test('the last guard: a tree written by hand, or sent to a website', () => {
+  const raw = {config: {heart: ['o']}, people: [olaf, kid, {...kid, id: 'liv', name: 'Tess Moss (1988)', living: true}, {...kid, id: 'x3', living: 'false'}, {...kid, id: 'said', name: 'Bo Moss', living: false}, {...kid, id: 'odd', living: false, death: 'still living'}, null, 5], photos: {portraits: {k: px, o: px}, gallery: [{id: 'g', src: px, people: ['k', 'o']}, {id: 'h', src: px, people: ['o']}]}, journeys: {births: [{id: 'k'}, {id: 'o'}], journeys: [{who: ['k']}, {who: ['k', 'o']}]}}, was = JSON.stringify(raw), g = guard(raw, {now});
+  assert.equal(JSON.stringify(raw), was); assert.deepEqual([...g.living].sort(), ['k', 'liv', 'odd', 'x3']); assert.equal(g.blanked.length, 4); assert.equal(g.photos, 2); assert.deepEqual(g.raw.people.map(p => p.living), [false, true, true, true, false, true]); assert.equal(g.raw.people[2].name, 'Tess Moss'); assert.equal(g.raw.people[4].birth, kid.birth);
+  assert.ok(!/1988|Quillon/.test(JSON.stringify({...g.raw, people: g.raw.people.filter(p => p.living)}))); assert.deepEqual(g.raw.journeys, {births: [{id: 'o'}], journeys: [{who: ['o']}]}); assert.deepEqual(guard(g.raw, {now}).blanked, []);
+  for (const bad of [null, 5, 'x', [], {people: 'x'}, {people: [{id: 7, parents: 5, spouses: [null, 'x', {}], sources: 'y'}], photos: 'x', journeys: 4}, {people: [{id: 'a', name: {}, parents: {}, spouses: {}}], photos: {gallery: [null, {people: 'abc'}], portraits: 'z'}, journeys: {births: {}, journeys: [null]}}]) assert.ok(Array.isArray(guard(bad).raw.people || []));
+  assert.equal(guard({people: [{...kid}]}, {now: 2190}).living.size, 1); // a year far ahead does not make anyone old
+  const sample = JSON.parse(fs.readFileSync(new URL('../sample/tree.json', import.meta.url))), s = guard(sample); assert.deepEqual(s.blanked, []); assert.equal(s.photos, 0); assert.deepEqual(s.raw.photos, sample.photos);
+});

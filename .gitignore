@@ -1,0 +1,18 @@
+node_modules/
+dist/
+.DS_Store
+# A family's own files must never end up in a public copy
+my-family/
+tree*.json
+!/sample/tree.json
+*.html
+!/index.html
+*.[gG][eE][dD]
+!/test/fixtures/*.ged
+*.[gG][eE][dD][cC][oO][mM]
+*.[gG][dD][zZ]
+*.[zZ][iI][pP]
+*.[mM]4[aA]
+*.[wW][aA][vV]
+*.[mM][pP]3
+!/src/notes/*.mp3

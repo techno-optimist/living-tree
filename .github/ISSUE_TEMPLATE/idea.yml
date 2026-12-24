@@ -1,0 +1,22 @@
+name: An idea
+description: Something that would make it better for your family
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Please do not attach your real family file, your saved tree, or a picture with real names.** Everything here is public. Use the example family, or a tiny file with made-up people.
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+      description: Who would it help, and how?
+    validations:
+      required: true
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Before you send
+      options:
+        - label: There are no real family files, real names or private details in this issue.
+          required: true

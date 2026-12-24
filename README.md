@@ -1,0 +1,121 @@
+# The Living Tree
+
+**Turn your family tree into a living tree of light.**
+
+![A tree of small lights at night, with glowing roots under the ground. This is the example family.](docs/tree.jpg)
+
+Every person in your family becomes a light. Your ancestors are the roots. One couple is the trunk. Their children, and everyone after them, are the branches. You can walk around it, pull time back and watch it grow again, and touch any light to meet the person.
+
+It is one web page, in one file. It opens without the internet, and it is yours to keep and give away.
+
+It began as a gift for one family.
+
+**[See the example, or make your own](https://techno-optimist.github.io/living-tree/)**
+
+## What is inside
+
+- **The tree.** Pull the river of time and it shrinks back to its first light, then grows again.
+- **A film.** It is written from your own records and says only what they say.
+- **Journeys.** A globe with the ways your family moved, when your file has places in it.
+- **People.** A page for each person: their dates, their story, their family, and how sure the records are.
+- **How are we related?** Choose two people and see the way between them light up.
+- **A family book.** Your own words and pictures, on pages that turn.
+- **A time capsule.** Leave a note for the family a hundred years from now.
+- **Add yourself.** Anyone you give the page to can add their own light.
+
+The page opens with an example family. Everyone in it is made up.
+
+## Make yours in 5 minutes
+
+You do not have to install anything, and you do not need an account.
+
+1. **Get your family file.** Family history programs and websites can save your tree as a GEDCOM file. Its name ends in `.ged`. The page shows you how for the best known ones. No file? You can start by typing a few names.
+2. **[Download the page](../../releases/latest/download/living-tree.html)** on a computer. It is one file. Open it, and choose **Make your own**.
+3. **Drop your file on it.** It is read right there, on your own device.
+4. **Answer a few questions.** Who is at the heart of the tree? What should it show about people who are living? Is it a gift for someone?
+5. **Choose Save my tree.** You get one file. Open it, keep it, send it.
+
+To change something later, open your own file, choose **Make your own**, and then **Change this tree**.
+
+It needs a fairly new browser, such as Chrome, Edge, Firefox or Safari. A tree can hold up to 5,000 people. If your file has more, it keeps the ones closest to the heart.
+
+## Your family’s privacy
+
+**Your file stays with you.** The page reads it on your device. There is no account, no server that takes your data, and nothing that watches you. You can switch the internet off first and it still works. If you open the example on a website, that website can see that you visited, as any website can. It cannot see your family.
+
+**Living people are protected.** For anyone who may still be living, the finished page has only a name and their place in the family. No dates, no places, no notes. You can choose first names only, or no names at all. When we are not sure if someone is living, we count them as living. These details are left out of the file, not hidden in it. The same goes for a page you build with the code in this project.
+
+**Please look before you share.** A computer can be wrong, and it cannot know what a family would rather keep private. Check the list of living people, and read any notes and book pages that you put in. Your own words are not checked for you.
+
+**Think before you post your tree in public.** Anyone with the file can read everything in it. Giving it to family is one thing. Putting it on the open web is another, and it is hard to take back. Ask the people in it first. Names of parents and grandparents are sometimes used as answers to security questions.
+
+If you build your tree with the code in this project, keep your family’s files out of any public copy of it. For that reason git ignores the folder `my-family/`, GEDCOM and zip files, `tree.json`, saved pages (`.html`) and voice recordings. It cannot know every file name, so look at what you are about to add. A photo, for example, is not ignored outside `my-family/`.
+
+## Make it yours
+
+All of this is in **Make your own**, and you can skip any of it.
+
+- **First words.** Who it is for, one line about them, and a photo in a gold frame.
+- **Faces.** A portrait beside someone’s light.
+- **Family photos.** Say what each one shows and who is in it. They are made smaller, and the place and time hidden inside them are taken out.
+- **A book.** Write pages, with or without a photo. A page with no photo gets a drawn plate with the first letter of its title.
+
+Two things need a text editor and a few commands, for now:
+
+- **Your own film script.** Change the words the film says.
+- **Your own voice.** Read the film aloud, and your voice plays with it.
+
+[docs/make-it-yours.md](docs/make-it-yours.md) shows how, step by step.
+
+## Good to know
+
+- The words are in English. Names can be in any script.
+- GEDCOM files do not hold your photos, so you add those yourself.
+- People and notes that visitors add stay in their own browser until they choose **Save a copy for the family**. That copy is a new file. It does not change yours.
+- A note in the time capsule is not locked. The page asks people to wait, and anyone can open it early.
+- Large trees need more from a computer. If yours is slow, try a newer one or a smaller branch of the family.
+
+## For people who write code
+
+You need [Node.js](https://nodejs.org) 22 or newer.
+
+```sh
+npm ci              # get what it needs
+npm test            # run the tests
+npm run build       # make dist/living-tree.html from the example family
+npm run check       # open that page in Chrome, wide and at phone size, and look for errors
+```
+
+Build a page from your own family file:
+
+```sh
+node scripts/import.mjs family.ged my-family/tree.json
+node scripts/build.mjs my-family/tree.json my-family/our-tree.html
+```
+
+Both use the same rules about living people as the page does. `build.mjs` tells you what it left out. Run `import.mjs` with `--help` to see its choices.
+
+| Where | What |
+| --- | --- |
+| `index.html`, `src/main.js` | The page, and how it starts |
+| `src/tree.js`, `src/data.js` | Read the family and work out generations and years |
+| `src/engine/` | The tree of light, drawn with three.js |
+| `src/ui/` | Person pages, search, the river of time, adding people, saving a copy |
+| `src/story/` | Writes and plays the film |
+| `src/journeys/` | The globe |
+| `src/book.js` | The first words, the book, the time capsule |
+| `src/maker.js`, `src/maker/` | “Make your own” |
+| `src/import/` | Reads GEDCOM, and takes out what is private |
+| `src/score.js`, `src/sound.js` | The music, played live from a few recorded notes |
+| `scripts/` | Build, import, film and voice, the browser check, and the example family |
+| `docs/data-format.md` | Everything a `tree.json` can hold |
+
+The example family is made by `npm run sample`. The same family comes out each time.
+
+Help is very welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first, and **never attach a real family file to an issue**. If the page ever lets something private out, tell us in private: [SECURITY.md](.github/SECURITY.md) shows how.
+
+## Thanks and licence
+
+The code is under the [MIT licence](LICENSE), copyright The Living Tree contributors. The fonts, the map and the recorded notes come from other generous people. They are named in [CREDITS.md](CREDITS.md), and their licences are in [NOTICES.txt](NOTICES.txt).
+
+The tree you make from your own family is yours. If you publish it, keep the thanks in **Help** where people can find them.

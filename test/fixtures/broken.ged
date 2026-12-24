@@ -1,0 +1,57 @@
+0 HEAD
+1 CHAR UTF-8
+0 @I1@ INDI
+1 NAME Loop /One/
+1 BIRT
+2 DATE 1900
+1 FAMC @F1@
+1 FAMS @F2@
+0 @I2@ INDI
+1 NAME Loop /Two/
+1 BIRT
+2 DATE 1870
+1 FAMS @F1@
+1 FAMC @F2@
+0 @I2@ INDI
+1 NAME Another /Person/
+1 BIRT
+2 DATE 1840
+0 @I3@ INDI
+1 NAME Self /Parent/
+1 NOTE A note that
+fell onto a second line
+5 WILD too deep
+1 FAMC @F3@
+1 FAMC @F404@
+0 @I4@ INDI
+0 @I5@ INDI
+1 NAME One Side /Only/
+1 BIRT
+2 DATE 1830
+1 FAMC @F4@
+0 @I6@ INDI
+1 NAME Step /Child/
+1 BIRT
+2 DATE 1890
+0 @I7@ INDI
+1 NAME Late Wife /Lone/
+1 SEX F
+1 DEAT
+2 DATE 1901
+1 FAMS @F4@
+0 @F1@ FAM
+1 HUSB @I2@
+1 CHIL @I1@
+0 @F2@ FAM
+1 HUSB @I1@
+1 CHIL @I2@
+1 WIFE @I99@
+0 @F3@ FAM
+1 WIFE @I3@
+1 CHIL @I3@
+0 @F4@ FAM
+1 HUSB @I2@
+1 CHIL @I6@
+2 _FREL Step
+2 _MREL Natural
+1 CHIL @I77@

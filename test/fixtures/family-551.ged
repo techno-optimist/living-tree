@@ -1,0 +1,111 @@
+0 HEAD
+1 SOUR MadeUp
+2 NAME Made Up Family Program
+2 _TREE Thornquist Family Tree
+1 GEDC
+2 VERS 5.5.1
+2 FORM LINEAGE-LINKED
+1 CHAR UTF-8
+0 @I1@ INDI
+1 NAME Maren Elise /Thornquist/
+2 GIVN Maren Elise
+2 SURN Thornquist
+1 SEX F
+1 BIRT
+2 DATE 17 SEP 1988
+2 PLAC Zellwick Harbour, Farmark
+2 SOUR @S2@
+1 RESI
+2 DATE 2019
+2 ADDR 4417 Quillon Avenue
+3 CITY Brindleford
+3 POST 90817
+2 PHON +1 555 013 7788
+2 EMAIL maren.private@@example.org
+1 EMAIL maren.private@@example.org
+1 SSN 000-12-3456
+1 NOTE Maren likes to swim at dawn. Her locker code is zebra-forty.
+1 OBJE
+2 FILE https://photos.example.org/maren-face.jpg
+1 FAMC @F1@
+0 @I2@ INDI
+1 NAME Anders Olaf /Thornquist/ Jr.
+1 SEX M
+1 BIRT
+2 DATE 3 FEB 1951
+2 PLAC Old Mill, Farmark
+1 FAMC @F2@
+1 FAMS @F1@
+0 @I3@ INDI
+1 NAME Ruth /Calloway/
+2 TYPE birth
+1 NAME Ruth /Thornquist/
+2 TYPE married
+1 SEX F
+1 BIRT
+2 DATE 9 JUN 1953
+1 DEAT
+2 DATE 11 NOV 2011
+2 PLAC , Brindleford, , Farmark
+1 BURI
+2 PLAC Hillside, Brindleford
+1 NOTE Ruth baked for the whole street. Her daughter Maren Thornquist was born 17 Sep 1988.
+2 CONT Write to ruth.letters@@example.org or call 555-013-2244.
+2 CONT She sang alto.
+1 FAMS @F1@
+0 @I4@ INDI
+1 NAME Olaf /Thornquist/
+1 SEX M
+1 BIRT
+2 DATE ABT 1902
+2 PLAC Kaldvik, Nordmark
+2 SOUR @S1@
+3 PAGE page 12
+3 QUAY 3
+1 DEAT Y
+1 OCCU Boat builder
+1 FAMS @F2@
+1 FAMC @F3@
+0 @I5@ INDI
+1 NAME Ingrid /Solheim/
+1 SEX F
+1 BIRT
+2 DATE BET 1904 AND 1906
+1 DEAT
+2 DATE BEF 1990
+1 FAMS @F2@
+0 @I6@ INDI
+1 NAME Nils /Thornquist/
+1 SEX M
+1 CHR
+2 DATE 12 FEB 1869
+2 PLAC Kaldvik, Nordmark
+1 FAMS @F3@
+0 @I7@ INDI
+1 NAME /Dahl/
+1 SEX F
+1 FAMS @F3@
+0 @F1@ FAM
+1 HUSB @I2@
+1 WIFE @I3@
+1 CHIL @I1@
+1 MARR
+2 DATE 20 MAY 1978
+2 PLAC Brindleford, Farmark
+1 DIV Y
+0 @F2@ FAM
+1 HUSB @I4@
+1 WIFE @I5@
+1 CHIL @I2@
+1 MARR
+2 DATE 4 JUL 1930
+0 @F3@ FAM
+1 HUSB @I6@
+1 WIFE @I7@
+1 CHIL @I4@
+0 @S1@ SOUR
+1 TITL Kaldvik parish book, a very long title that goes 
+2 CONC on over two lines
+0 @S2@ SOUR
+1 TITL Birth certificate of Maren Thornquist
+0 TRLR

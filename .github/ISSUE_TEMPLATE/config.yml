@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Someone's private details, or a security problem
+    url: https://github.com/techno-optimist/living-tree/security/advisories/new
+    about: Please tell us here, in private. Never put a family's details in a public issue.

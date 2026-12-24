@@ -1,0 +1,48 @@
+name: Something went wrong
+description: Tell us what happened
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Please do not attach your real family file, your saved tree, or a picture with real names.** Everything here is public. Use the example family, or a tiny file with made-up people.
+
+        **Did something private get out of a page?** Please do not write it here. Go to the **Security** tab of this project and choose **Report a vulnerability**. Only the maintainers can read that.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you see, and what did you expect?
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where?
+      options:
+        - The tree
+        - Make your own
+        - Reading my family file
+        - The film
+        - Journeys
+        - The book or the time capsule
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Your browser and device
+      placeholder: Safari on an iPhone 14, or Chrome on Windows
+  - type: input
+    id: program
+    attributes:
+      label: If it is about a family file, which program or website made it?
+      description: Only the name of the program, please. Not the file.
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Before you send
+      options:
+        - label: There are no real family files, real names or private details in this issue.
+          required: true

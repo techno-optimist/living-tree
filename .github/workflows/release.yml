@@ -1,0 +1,28 @@
+name: Make a release
+
+# Push a tag such as v1.0.0. The page is built from the made-up example family and attached to the release.
+# The download link in the README always points at the newest one.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node --test
+      - run: node scripts/build.mjs sample/tree.json dist/living-tree.html
+      - run: gh release create "$TAG" dist/living-tree.html NOTICES.txt --title "The Living Tree $TAG" --notes "Download living-tree.html, open it, and choose Make your own."
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
