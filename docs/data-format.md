@@ -151,3 +151,15 @@ Leave it out, and journeys are worked out from birthplaces when there are enough
 ## voice
 
 Recordings of the film: `{"pier-0": ["data:audio/mp4;base64,...", 2.55]}`. The name is the chapter id, a dash, and the number of the line, counting from 0. A quote is `pier-q`. The number is the length in seconds. `node scripts/film.mjs voice` fills this in, as [make-it-yours.md](make-it-yours.md) shows.
+
+## For websites that host the page
+
+A site can add its own button to the last step of **Make your own**. Set this before the step opens:
+
+```js
+globalThis.livingTreeHost = {label: 'Save to our site', save: async raw => { /* raw is a tree.json, with living people already protected */ }};
+```
+
+If `save` throws, the page shows the error's `message`. Without `livingTreeHost`, nothing changes.
+
+People keep their `id` when a family uses **Change this tree**. A new GEDCOM file numbers everyone again, so do not match people by `id` across two different files.
