@@ -35,7 +35,10 @@ export function createPanel(root, onGone, onRoom = () => {}) {
   el.addEventListener('pointerup', drop); el.addEventListener('pointercancel', drop);
   el.addEventListener('click', e => { if (moved) { e.stopPropagation(); e.preventDefault(); } }, true);
   el.addEventListener('wheel', () => { if (sheet() && half) snap(false); }, {passive: true});
-  el.addEventListener('focusin', e => { if (sheet() && half && e.target.matches('input')) snap(false); });
+  // Below the middle of the screen nobody can see where the keyboard is, so Tab and the scroll keys make the sheet tall. A finger never does.
+  let tab = false; addEventListener('keydown', e => { if (e.key === 'Tab') { tab = true; setTimeout(() => { tab = false; }); } }, true);
+  el.addEventListener('focusin', e => { if (!sheet() || !half) return; if (e.target.matches('input')) snap(false); else if (tab && e.target !== scroll && scroll.contains(e.target)) { snap(false); e.target.scrollIntoView({block: 'nearest'}); } });
+  scroll.addEventListener('keydown', e => { if (sheet() && half && (['PageDown', 'End'].includes(e.key) || e.target === scroll && ['ArrowDown', ' '].includes(e.key))) snap(false); });
   addEventListener('resize', () => { if (name) { snap(sheet() && half); room(); } });
   el.inert = true; root.append(el);
   return {el, open, close, tall: () => snap(false), half: () => { if (name && sheet()) { scroll.scrollTop = 0; snap(true); } }, get name() { return name; }};
