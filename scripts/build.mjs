@@ -4,7 +4,7 @@ import esbuild from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {guard, nameFinder} from '../src/import/privacy.js';
+import {guard, nameFinder, PLAIN_ID, settledIn} from '../src/import/privacy.js';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), tree = process.argv[2] || path.join(root, 'sample/tree.json'), out = process.argv[3] || path.join(root, 'dist/living-tree.html');
 const stop = m => { console.error(m); process.exit(1); }, read = f => fs.readFileSync(path.join(root, f), 'utf8'), list = v => Array.isArray(v) ? v : [];
 if (!fs.existsSync(tree)) stop('There is no file called ' + tree); if (path.resolve(tree) === path.resolve(out)) stop('Please write to a different file than the one you read.');
@@ -13,7 +13,8 @@ if (!Array.isArray(given?.people)) stop(tree + ' has no list called "people", so
 
 const {raw, living, blanked, photos} = guard(given, {now: given.config?.now});
 // an id can give away a birth year ("ada-quill-1990"), so a living person whose id holds a number gets a plain one
-const used = new Set(raw.people.map(p => String(p.id))), ids = new Map(); let n = 0; for (const p of raw.people) { const i = String(p.id); if (!living.has(i) || !/\d{2}/.test(i) || /^(p|new-|living-)\d+$/.test(i) || ids.has(i)) continue; let id; do id = 'living-' + ++n; while (used.has(id)); used.add(id); ids.set(i, id); }
+const used = new Set(raw.people.map(p => String(p.id))), ids = new Map(); let n = 0; for (const p of raw.people) { const i = String(p.id); if (!living.has(i) || !/\d{2}/.test(i) || PLAIN_ID.test(i) || ids.has(i)) continue; let id; do id = 'living-' + ++n; while (used.has(id)); used.add(id); ids.set(i, id); }
+const here = new Set(raw.people.map(p => String(p.id))); if (raw.config?.settled) raw.config = {...raw.config, settled: settledIn(raw.config.settled, i => here.has(i), i => ids.get(i) || i)};
 const to = v => Array.isArray(v) ? v.map(to) : ids.get(String(v)) ?? v, swap = (o, ...keys) => o && typeof o === 'object' ? {...o, ...Object.fromEntries(keys.filter(k => o[k] != null).map(k => [k, to(o[k])]))} : o, each = (o, k, make) => { if (Array.isArray(o?.[k])) o[k] = o[k].map(make); };
 if (ids.size) {
   raw.people = raw.people.map(p => ({...swap(p, 'id', 'parents'), spouses: list(p.spouses).map(s => swap(s, 'id'))})); raw.config = swap(raw.config, 'heart'); if (raw.config?.dedication?.photo) raw.config.dedication = swap(raw.config.dedication, 'photo');

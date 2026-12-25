@@ -4,11 +4,16 @@ import {yearSpan} from './dates.js';
 
 export const YEARS = 110; // someone born longer ago than this has surely died
 const BLANK = {name: '', sex: 'U', birth: '', birthPlace: '', death: '', deathPlace: '', burial: '', parents: [], spouses: [], living: false, bio: '', confidence: 'high', sources: [], conflicts: []};
+const KINDS = ['step', 'foster', 'guardian'];
 const list = v => Array.isArray(v) ? v : [], text = v => typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '';
 // Some files say in words, in the place for the death, that somebody is alive.
 const ALIVE = /\b(living|alive|private|lives|still with us)\b|\bnot (yet )?(dead|deceased)\b/i, GONE = /\b(no longer|not|isn['’]t) (living|alive|with us)\b/i, EMPTY = /^(no|n|none|false|unknown|n\/?a|[-?.\s]*)$/i;
-export const saysAlive = s => ALIVE.test(s || '') && !GONE.test(s || ''), saysNothing = s => EMPTY.test(text(s).trim());
-const fact = s => !!s && !saysNothing(s) && !saysAlive(s), proof = p => !!(p.x?.dead || p.loved || fact(p.death) || fact(p.burial));
+const STILL_HERE = /^\W*(present|current|currently|today|now)\W*$|(\b(to|and|until|till)|[-–—])\s*(the )?(present|today|now)\W*$/i;
+export const saysAlive = s => (ALIVE.test(s || '') && !GONE.test(s || '')) || STILL_HERE.test(s || ''), saysNothing = s => EMPTY.test(text(s).trim());
+// "after 1990", "before next year" and a date still to come do not show that anybody has died. Nor does a grave that is only kept for later: "Plot 12" is where someone lies, "family plot" may be waiting.
+const unsure = (s, now) => { const y = yearSpan(s); return !!y && (y.max === Infinity || y.min > now || (y.min === -Infinity && y.max >= now)); };
+export const graveKept = s => /\b(reserved|pre-?paid|pre-?arranged|pre-?need|future|plot(?!\s*(no\b|nr\b|number\b|[:#(]?\s*(\d|\p{Lu}{1,2}[-\s]?\d|\p{Lu}\b))))\b/iu.test(s || '');
+const fact = s => !!s && !saysNothing(s) && !saysAlive(s), proof = (p, now) => !!(p.x?.dead || p.loved || (fact(p.death) && !unsure(p.death, now)) || (fact(p.burial) && !graveKept(p.burial)));
 
 // people: the family. over: {id: 'living'|'passed'} is what the person at the keyboard told us, and it always wins.
 // trust: the file was made here, so living:false in it was already decided.
@@ -19,7 +24,7 @@ export function findLiving(people, {now = new Date().getFullYear(), over = {}, t
   // the latest year each person can have been born: from their own dates, then from the people around them
   for (const p of people) {
     const b = yearSpan(p.birth); if (b) own.set(p.id, b); let y = b && b.max < Infinity ? b.max : Infinity;
-    if (!b || b.open) { if (p.x?.seen) y = Math.min(y, p.x.seen); if (p.x?.wed) y = Math.min(y, p.x.wed - 12); for (const s of p.spouses) { const m = yearSpan(s.married); if (m && m.max < Infinity) y = Math.min(y, m.max - 12); } const d = yearSpan(p.death); if (d && d.max < Infinity) y = Math.min(y, d.max); }
+    if (!b || b.open) { if (p.x?.seen) y = Math.min(y, p.x.seen); if (p.x?.wed) y = Math.min(y, p.x.wed - 12); for (const s of p.spouses) { const m = yearSpan(s.married); if (m && m.max < Infinity) y = Math.min(y, m.max - 12); } const d = yearSpan(p.death); if (d) y = Math.min(y, d.max < Infinity ? d.max : d.min); }
     late.set(p.id, y);
   }
   const todo = people.map(p => p.id), turns = new Map();
@@ -32,7 +37,7 @@ export function findLiving(people, {now = new Date().getFullYear(), over = {}, t
   const odd = p => { const o = own.get(p.id); return (kids.get(p.id) || []).some(i => { const k = own.get(i); return k && k.max - 12 >= line && o.max < k.min - 95; }) || p.parents.some(i => { const k = own.get(i); return k && k.min > 0 && k.max + 80 >= line && o.max < k.min + 10; }); };
   for (const p of people) {
     const say = Object.hasOwn(over, p.id) && over[p.id], o = own.get(p.id), told = saysAlive(p.death); let alive;
-    if (say) alive = say === 'living'; else if (p.living === true || p.x?.says) alive = true; else if (proof(p)) alive = false; else if (trust && p.living === false && !told) alive = false; else if (told && !/\d{4}/.test(p.death)) alive = true;
+    if (say) alive = say === 'living'; else if (p.living === true || p.x?.says) alive = true; else if (proof(p, now)) alive = false; else if (trust && p.living === false && !told) alive = false; else if (told && !/\d{4}/.test(p.death)) alive = true;
     else if (o && !o.open) alive = o.max >= line || odd(p); else alive = !(late.get(p.id) < line);
     if (alive) living.add(p.id);
   }
@@ -45,68 +50,127 @@ const RULES = [
   [/\b(?:tel|telephone|phone|ph|cell|mobile|fax|call|text|whatsapp|home|work)\b\.?\s*(?:no\.?|number)?\s*[:#]?\s*\+?\(?\d[\d\s().\/-]{5,}\d/gi, ''],
   [/\b(?:ssn|social security|passport|national insurance|id number|id no|licen[cs]e)\b[^.;\n]*\d[\w-]*/gi, ''], [/\b\d{3}-\d{2}-\d{4}\b/g, ''],
   [/(?<![\w/.=-])(?:\+\d{1,3}[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}(?!\d)/g, ''], [/(?<![\w/.=-])\+\d[\d\s().-]{7,}\d/g, ''], [/(?<![\w/.=-])\d{9,}(?![\w/])/g, ''],
-  [/\b\d{1,5}[a-z]?\s+(?:[\p{Lu}\d][\p{L}\d.'’-]*\s+){1,4}(?:Street|St|Avenue|Ave|Road|Rd|Lane|Ln|Drive|Dr|Court|Ct|Boulevard|Blvd|Terrace|Crescent|Close|Place|Pl|Parkway|Pkwy|Highway|Hwy|Circle|Cir)\b\.?(?:,?\s*(?:Apt|Apartment|Unit|Flat|Suite|#)\.?\s*\w+)?/gu, ''], [/\bP\.? ?O\.? Box \d+/gi, '']
+  [/(?<![\w/.=-])\(?0\d{1,4}\)?(?:[ .-]\d{2,6}){1,4}(?![\w/]|[.-]\d)/g, m => { const g = m.match(/\d+/g), n = g.join('').length; return n < 10 || n > 11 || (g[0].length < 3 && g.some(d => /^(1[5-9]|20)\d\d$/.test(d))) ? m : ''; }] // 07700 900456. With a year in it, it is more likely a page or a date
 ];
-export function scrub(s, contactOnly = false) { s = String(s || ''); if (!/[\d@]|\(at\)|\[at\]/i.test(s)) return s; const t = (contactOnly ? RULES.slice(0, 7) : RULES).reduce((a, [r, w]) => a.replace(r, w), s); return t === s ? s : t.replace(/\(\s*\)|\[\s*\]/g, '').replace(/[ \t]{2,}/g, ' ').replace(/ ([.,;:])/g, '$1').replace(/([,;:])\s*(?=[.,;])/g, '').trim(); }
+const STREETS = [
+  [/\b\d{1,5}[a-z]?\s+(?:[\p{Lu}\d][\p{L}\d.'’-]*\s+){1,4}(?:Street|St|Avenue|Ave|Road|Rd|Lane|Ln|Drive|Dr|Court|Ct|Boulevard|Blvd|Terrace|Crescent|Close|Place|Pl|Parkway|Pkwy|Highway|Hwy|Circle|Cir|Way|Walk|Row|Gardens|Grove|Square|Mews)\b\.?(?:,?\s*(?:Apt|Apartment|Unit|Flat|Suite|#)\.?\s*\w+)?/gu, ''], [/\bP\.? ?O\.? Box \d+/gi, ''],
+  // in small letters only a word or two may stand between the number and the street, so "3 miles down the road" stays
+  [/(?<![\w/.=-])\d{1,3}[a-z]?\s+(?:(?!(?:miles?|km|kilometres?|kilometers?|yards?|foot|feet|acres?|years?|months?|weeks?|days?|hours?|minutes?|times|men|women|children|people|houses?|doors?|shops?|farms?|new|old|dirt|long|different|more|other|of|on|the|a|an|in|by|at|for|and|or|from|down|up|to|along|off|per|cent)\b)[\p{L}'’-]+\s+){1,2}(?:street|road|avenue|lane|drive)\b/giu, ''],
+  [/(?<![\w/.=-])\d{1,4}(?:\s?(?:bis|ter|[a-z]))?,?\s+(?:rue|avenue|boulevard|chemin|allée|impasse|quai)\s+(?:(?:de|des|du|la|le|les)\s+|[ld]['’]){0,3}\p{Lu}[\p{L}'’-]+/gu, ''], [/(?<![\p{L}\d])\p{Lu}[\p{L}-]*(?:strasse|straße|gasse|weg|platz|straat|laan|vej|gade|gatan|vägen|veien)\s+\d{1,3}[a-z]?(?![\p{L}\d])/gu, '']
+];
+export function scrub(s, contactOnly = false) { s = String(s || ''); if (!/[\d@]|\(at\)|\[at\]/i.test(s)) return s; const t = (contactOnly ? RULES : [...RULES, ...STREETS]).reduce((a, [r, w]) => a.replace(r, w), s); return t === s ? s : t.replace(/\(\s*\)|\[\s*\]/g, '').replace(/[ \t]{2,}/g, ' ').replace(/ ([.,;:])/g, '$1').replace(/([,;:])\s*(?=[.,;])/g, '').trim(); }
+// A place is history, but the number of a house in the last 110 years may be somebody's home. It goes when the town is still there to tell where it was.
+const noHouse = s => { const whole = scrub(s, true), a = whole.split(/\s*,\s*/), kept = a.filter((t, i) => !(a.slice(i + 1).some(u => /\p{L}/u.test(u)) && /^\d{1,5}[a-z]?\s+\p{L}/iu.test(t) && !/^\d+\s+(miles?|km|acres?|islands?|palms)\b/i.test(t) && (!i || STREETS.some(([r]) => { r.lastIndex = 0; return r.test(t); })))); return kept.length < a.length ? kept.join(', ') : whole; };
 const words = s => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().match(/[\p{L}\d']+/gu)?.map(w => w.replace(/'s?$/, '')) || [];
 // Does a sentence speak of someone who is living? Looks for the first and last name close together.
 export function nameFinder(people, living) {
-  const first = new Map(), whole = []; for (const p of people) { if (!living.has(p.id)) continue; const w = words(p.name).filter(x => !/^(jr|sr|dr|mr|mrs|ms|miss|unknown|living|private|i{1,3}|iv)$/.test(x)); if (w.length < 2) { if (w[0]?.length > 1 && /[^a-z']/.test(w[0])) whole.push(p.name); continue; } const g = words(p.x?.given)[0], pairs = [[w[0], w.at(-1)]]; if (g && p.x.surname) pairs.push([g, words(p.x.surname).at(-1)]); for (const [a, b] of pairs) if (a && b && a !== b) (first.get(a) || first.set(a, new Set()).get(a)).add(b); }
+  const first = new Map(), whole = []; for (const p of people) {
+    if (!living.has(p.id)) continue; const bare = s => words(s).filter(x => !/^(jr|sr|dr|mr|mrs|ms|miss|unknown|living|private|i{1,3}|iv)$/.test(x)), w = bare(p.name), F = new Set(), S = new Set(); if (w.length < 2 && w[0]?.length > 1 && /[^a-z']/.test(w[0])) whole.push(p.name);
+    if (w.length > 1) { F.add(w[0]); S.add(w.at(-1)); } const g = words(p.x?.given)[0], s = words(p.x?.surname).at(-1); if (g && s) { F.add(g); S.add(s); }
+    for (const n of list(p.x?.aka)) { const v = bare(n); if (v.length) F.add(v[0]); if (v.length > 1) S.add(v.at(-1)); } // nicknames and married names
+    for (const a of F) for (const b of S) if (a !== b) (first.get(a) || first.set(a, new Set()).get(a)).add(b);
+  }
   return s => { if (whole.some(n => s.includes(n))) return true; if (!first.size) return false; const w = words(s); for (let i = 0; i < w.length; i++) { const l = first.get(w[i]); if (l) for (let k = i + 1; k < Math.min(w.length, i + 8); k++) if (l.has(w[k])) return true; if (i && l) for (let k = Math.max(0, i - 3); k < i; k++) if (l.has(w[k])) return true; } return false; };
 }
 // Sentences, one by one. "Mr. Moss" and "E. J. Moss" are not the end of one.
-const cutUp = s => s.split(/(?<=[.!?])(?<!(?:^|[\s.("“])(?:\p{Lu}|Mr|Mrs|Ms|Dr|St|Rev|Jr|Sr|b|d|c|ca|abt|no)\.)\s+(?=[\p{Lu}\d"“(])/u);
-const LEFT = /\b(survived by|(is|are|was|were) survived|leaves behind|still living|now lives|currently lives)\b/i, BIRTH = /\b(born|birth|birthday|baby|twins)\b|\bb\.\s?\d/i;
+const SMALL = s => s === s.toLowerCase(), pieces = s => s.split(SMALL(s) ? /(?<=[.!?])(\s+)/ : /(?<=[.!?])(?<!(?:^|[\s.("“])(?:\p{Lu}|Mr|Mrs|Ms|Dr|St|Rev|Jr|Sr|b|d|c|ca|abt|no)\.)(\s+)(?=[\p{Lu}\d"“(])/u), cutUp = s => pieces(s).filter((t, i) => !(i & 1));
+// Too long for one page: it ends after a whole sentence, or after a whole word when there is none.
+export const LONGEST = 2e4;
+export function shorten(s, most = LONGEST) { if (s.length <= most) return s; const t = s.slice(0, most), last = cutUp(t).at(-1), at = t.length - last.length; if (at > most / 2) return t.slice(0, at).trimEnd(); const end = Math.max(...[...'。！？।؟۔'].map(c => t.lastIndexOf(c))); return end > most / 2 ? t.slice(0, end + 1) : (t.slice(0, most - 1).replace(/\s+\S{0,80}$/, '') + '…'); }
+const LEFT = /\b(survived by|(is|are|was|were) survived|leaves behind|still living|still lives|now lives|currently lives)\b/i, BIRTH = /\b(born|birth|birthday|baby|twins)\b|\bb\.\s?\d/i;
 const cased = c => c.toLowerCase() !== c.toUpperCase(), upper = c => !cased(c) || c !== c.toLowerCase(), MONTH = /^(april|may|june|august|jan|mar)$/;
 
 // Takes the sentences about living people out of the stories of those who have died. Gives tell(id, words) and names(id, words).
 // A full name is noticed anywhere. Close family is noticed by any one of their names. After such a sentence, the ones that follow go too, until they speak of someone who has died.
-export function storyKeeper(people, living, {now = new Date().getFullYear()} = {}) {
+// known: more people who are only used to recognise names, such as those left out of the tree or taken out by hand, with the links they had.
+export function storyKeeper(people, living, {now = new Date().getFullYear(), known = []} = {}) {
+  if (list(known).length) { // the links of both lists count. Someone nobody has decided about is looked at with the rule above
+    const all = new Map(); for (const p of [...people, ...known]) { const q = all.get(p.id), up = list(p.parents), wed = list(p.spouses); all.set(p.id, q ? {...q, parents: [...new Set([...q.parents, ...up])], spouses: [...q.spouses, ...wed.filter(s => !q.spouses.some(z => z.id === s.id))]} : {...p, parents: up, spouses: wed}); }
+    const here = new Set(people.map(p => p.id)); people = [...all.values()]; if (people.some(p => !here.has(p.id) && !living.has(p.id))) living = new Set([...living, ...[...findLiving(people, {now})].filter(i => !here.has(i))]);
+  }
   const speaks = nameFinder(people, living), by = new Map(people.map(p => [p.id, p])), kids = new Map(), mates = new Map(), put = (m, k, v) => { const a = m.get(k); a ? a.push(v) : m.set(k, [v]); }, memo = new Map(), line = now - YEARS;
   for (const p of people) { for (const q of p.parents) put(kids, q, p.id); for (const s of p.spouses) { put(mates, p.id, s.id); put(mates, s.id, p.id); } }
   function kin(id) { // the names of close family: up to three steps away, which takes in grandchildren, nieces and nephews
     if (memo.has(id)) return memo.get(id); const me = by.get(id), seen = new Set([id]), alive = new Map(), dead = new Set(words(me?.name)), whole = [], born = new Set(); let ring = [id];
     for (let step = 0; step < 3 && me; step++) { const next = []; for (const i of ring) for (const j of [...by.get(i).parents, ...(kids.get(i) || []), ...(mates.get(i) || [])]) if (!seen.has(j) && by.has(j)) { seen.add(j); next.push(j); } ring = next; }
     for (const i of seen) { const p = by.get(i); if (living.has(i)) continue; for (const w of words(p.name + ' ' + (p.x?.surname || ''))) dead.add(w); const b = yearSpan(p.birth); if (b) for (let y = Math.max(line, b.min - 3); y <= Math.min(now, b.max + 3); y++) born.add(y); }
-    for (const i of seen) if (living.has(i)) { const n = by.get(i).name; if (/\p{L}/u.test(n) && ![...n].some(c => /\p{L}/u.test(c) && cased(c)) && n.length > 1) whole.push(n); for (const w of words(n)) if (w.length > 1 && /\p{L}/u.test(w) && !dead.has(w) && !/^(jr|sr|dr|mr|mrs|ms|miss|unknown|living|private|ii|iii|iv|the|of|and|de|van|von|der)$/.test(w)) alive.set(w, (alive.get(w) || new Set()).add(by.get(i).sex)); }
-    for (const i of seen) if (living.has(i)) for (const w of words(by.get(i).name)) dead.delete(w); const ends = yearSpan(me?.death)?.max ?? now, out = {alive, dead, whole, born, any: alive.size > 0 || whole.length > 0 || [...seen].some(i => living.has(i)), fresh: ends >= line, sex: me?.sex}; memo.set(id, out); return out;
+    for (const i of seen) if (living.has(i)) for (const n of [by.get(i).name, ...list(by.get(i).x?.aka)]) { if (/\p{L}/u.test(n) && ![...n].some(c => /\p{L}/u.test(c) && cased(c)) && n.length > 1) whole.push(n); for (const w of words(n)) if (w.length > 1 && /\p{L}/u.test(w) && !dead.has(w) && !/^(jr|sr|dr|mr|mrs|ms|miss|unknown|living|private|ii|iii|iv|the|of|and|de|van|von|der)$/.test(w)) alive.set(w, (alive.get(w) || new Set()).add(by.get(i).sex)); }
+    for (const i of seen) if (living.has(i)) for (const w of words([by.get(i).name, ...list(by.get(i).x?.aka)].join(' '))) dead.delete(w); const ends = yearSpan(me?.death)?.max ?? now, out = {alive, dead, whole, born, any: alive.size > 0 || whole.length > 0 || [...seen].some(i => living.has(i)), fresh: ends >= line, sex: me?.sex}; memo.set(id, out); return out;
   }
   // who is meant: the sexes of the living people named here, or null for nobody
-  const hits = (k, s) => { if (k.whole.some(n => s.includes(n))) return new Set(['U']); if (!k.alive.size) return null; let out = null; const w = [...s.matchAll(/[\p{L}\p{M}\d'’]+/gu)].map(m => m[0]); w.forEach((t, i) => { if (!upper(t[0])) return; for (const n of words(t)) { const x = k.alive.get(n); if (!x || (MONTH.test(n) && (/^\d/.test(w[i - 1] || '') || /^\d/.test(w[i + 1] || '')))) continue; out ||= new Set(); for (const v of x) out.add(v); } }); return out; };
+  const hits = (k, s) => { if (k.whole.some(n => s.includes(n))) return new Set(['U']); if (!k.alive.size) return null; let out = null; for (const part of s.split(/(?<=[.!?])\s+/)) { const w = [...part.matchAll(/[\p{L}\p{M}\d'’]+/gu)].map(m => m[0]), small = SMALL(part); w.forEach((t, i) => { if (!small && !upper(t[0])) return; // a name in small letters counts when nothing in the sentence has a capital
+      for (const n of words(t)) { const x = k.alive.get(n); if (!x || (MONTH.test(n) && (/^\d/.test(w[i - 1] || '') || /^\d/.test(w[i + 1] || '')))) continue; out ||= new Set(); for (const v of x) out.add(v); } }); } return out; };
   const names = (id, s) => speaks(s) || !!hits(kin(id), s), late = (k, s) => k.any && BIRTH.test(s) && (s.match(/(?<!\d)\d{4}(?!\d)/g) || []).some(y => +y >= line && +y <= now && !k.born.has(+y));
+  const PRONOUN = /^\W*(he|she|they|his|her|hers|him|their|theirs|them)\b/i, ends = s => /[.!?:…]["”’')\]]*\s*$/.test(s);
   function tell(id, s) {
-    s = scrub(s); if (!s || !living.size) return s; const k = kin(id); let cut = false;
-    const out = s.split(/\n+/).map(part => { let off = null; return cutUp(part).filter(t => {
+    s = String(s || ''); for (const w of list(by.get(id)?.x?.wedNotes)) if (living.has(w.id)) s = ('\n\n' + s + '\n\n').split('\n\n' + w.text + '\n\n').join('\n\n').trim(); // a note about a marriage is told only when both have died
+    s = scrub(s); if (!s || !living.size) return s; const k = kin(id), bits = s.split(/(\n+)/), parts = [], gaps = ['']; let cut = false, off = null, line_ = '';
+    // some programs break a long line in two, so a line that stops in the middle of a sentence goes on in the next one
+    bits.forEach((t, i) => { if (i & 1) return; if (i && bits[i - 1] === '\n' && !ends(line_) && (line_.length >= 40 || /^\p{Ll}/u.test(t))) parts[parts.length - 1].push('\n', t); else { if (i) gaps.push(bits[i - 1]); parts.push([t]); } line_ = t; });
+    let out = '', gap = ''; parts.forEach((lines, n) => {
+      const part = lines.join(''); if (gaps[n].length > gap.length) gap = gaps[n]; if (off && !PRONOUN.test(part)) off = null;
+      const all = pieces(part); let kept = '', space = ''; all.forEach((t, i) => { if (i & 1) { space = t; return; } if (stays(t)) kept += (kept && space) + t; });
+      if (kept.trim()) { out += (out && gap) + kept; gap = ''; }
+    }); return cut ? out.trim() : s;
+    function stays(t) {
       const h = hits(k, t); if (h || speaks(t) || (k.fresh && LEFT.test(t)) || late(k, t)) { off = h || new Set(['U']); cut = true; return false; } if (!off) return true;
       const he = /^(he|his|him)\b/i.test(t) ? 'M' : /^(she|her|hers)\b/i.test(t) ? 'F' : '', other = he && k.sex === he && !off.has('U') && !off.has(he); if (other || words(t).some(w => k.dead.has(w))) { off = null; return true; } cut = true; return false;
-    }).join(' '); }).filter(t => t.trim()); return cut ? out.join('\n').trim() : s;
+    }
   }
   return {tell, names, speaks};
 }
 
 // A name with a birth year, a date or a place written into it, as people do to tell cousins apart. Only the name is kept.
 const MON = '(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?', TAIL = [new RegExp('[\\s,;-]*(?:\\b(?:b|born|c|ca|circa|abt|about)\\b\\.?\\s*(?:(?:in|on|about)\\s+)?(?:' + MON + '\\s*)?)?(?!\\d+(?:st|nd|rd|th)\\b)\\d.*$', 'i'), /[\s,;-]+(?:born (?:in|at|on|near)|lives|living (?:in|at)|resides)\b.*$/i];
-export const plainName = s => { s = text(s).slice(0, 400).replace(/\s*[([][^)\]]*(?:\d|\bborn (?:in|at)\b|\blives\b)[^)\]]*[)\]]/gi, ''); for (const r of TAIL) s = s.replace(r, ''); return s.trim(); };
-const firstOf = p => { const w = String(p.x?.given || p.name).replace(/^((dr|mr|mrs|ms|miss|rev|sir|dame|prof|capt)\.?\s+)+/i, '').trim().split(/\s+/); return w[0] || 'Living'; };
+// Private remarks that some people write beside a name. Only inside brackets, or after a comma or a dash with a space on each side, at the end. Foster and Gay are names too, so those count only in small letters.
+const REMARK = '(?:(?:was|is|now|legally|not)\\s+)*(?:adopt(?:ed|ee|ive)\\b|fostered\\b|foster[ -](?:child|son|daughter|care|kid)|step[ -]?(?:child|son|daughter|brother|sister)\\b|divorced?\\b|separated\\b|annulled\\b|estranged\\b|disabled\\b|handicapped\\b|autis|epilep|illegitimate\\b|out of wedlock|(?:birth|biological|natural) (?:child|son|daughter|mother|father|parent)|donor|surroga|pregnant|in (?:prison|jail|care)\\b|ex-(?:wife|husband|partner))';
+const REMARKS = [new RegExp('\\s*[([]\\s*' + REMARK + '[^)\\]]*[)\\]]', 'gi'), new RegExp('(?:\\s+[-–—]+\\s+|\\s*,\\s+)' + REMARK + '.*$', 'i'), /\s*[([]\s*(?:foster|step|gay|lesbian|trans|ill|sick)\b[^)\]]*[)\]]|\s+[-–—]+\s+(?:foster|step|gay|lesbian|trans|ill|sick)$/g];
+export const plainName = s => { s = text(s).slice(0, 400); for (const r of REMARKS) s = s.replace(r, ''); s = s.replace(/\s*[([][^)\]]*(?:\d|\bborn (?:in|at)\b|\blives\b)[^)\]]*[)\]]/gi, ''); for (const r of TAIL) s = s.replace(r, ''); return s.trim(); };
+// "Thornquist, Maren" and "THORNQUIST Maren" have the last name first. Gives {name, given, surname, familyFirst}, or null for any other name.
+export const isSuffix = s => /^(jr|sr|junior|senior|esq|m\.?d|ph\.?d|\d+(st|nd|rd|th))(?![\p{L}\p{M}])/iu.test(s) || /^[IVX]+(?![\p{L}\p{M}])/u.test(s); // Văn, Iván and Xi are names, not numbers
+export function lastFirst(s) {
+  const c = /^((?:(?:van|von|der|den|de|del|della|di|da|la|le|ter|ten)\s+)*[^\s,]+)\s*,\s*([^,]+?)(?:\s*,\s*([^,]+))?$/i.exec(s); if (c) return isSuffix(c[2]) || (c[3] && !isSuffix(c[3])) || c[2].split(/\s+/).length > 4 || !c[2].split(/\s+/).every(w => upper(w[0]) && /\p{L}/u.test(w[0])) || /^(prince|princess|king|queen|duke|duchess|count|countess|earl|lord|lady|baron|baroness|sir|dr|rev)\b/i.test(c[2]) ? null : {name: [c[2], c[1], c[3]].filter(Boolean).join(' '), given: c[2], surname: c[1]};
+  const w = /^(\p{Lu}[\p{Lu}'’-]{2,})\s+(.*\p{Ll}.*)$/u.exec(s); return w && !isSuffix(w[2]) ? {name: s, given: w[2], surname: w[1], familyFirst: true} : null;
+}
+const firstOf = p => {
+  const bare = s => plainName(s).replace(/^((dr|mr|mrs|ms|miss|rev|sir|dame|prof|capt)\.?\s+)+/i, '').trim(); let g = bare(p.x?.given); if (g) return p.familyFirst ? g : g.split(/\s+/)[0].replace(/[,;]+$/, '') || 'Living';
+  const n = bare(p.name), l = lastFirst(n), c = n.split(/\s*,\s*/), w = n.split(/\s+/); if (l) return l.given.split(/\s+/)[0]; if (p.familyFirst && w.length > 1) return w.slice(1).join(' ');
+  return c[1] && !isSuffix(c[1]) && /\s/.test(c[0]) ? 'Living' : w[0].replace(/[,;]+$/, '') || 'Living'; // "Moss Hill, Maren": which one is the first name is not sure, so neither is shown
+};
 export const livingName = (p, mode) => mode === 'living' ? 'Living' : plainName(scrub(mode === 'first' ? firstOf(p) : p.name)) || 'Living';
 
 const only = (o, keys) => Object.fromEntries(keys.filter(k => o?.[k] != null && o[k] !== '').map(k => [k, o[k]])), strings = (o, keys) => Object.fromEntries(Object.entries(only(o, keys)).map(([k, v]) => [k, text(v)]).filter(e => e[1]));
 const picks = o => o && typeof o === 'object' && !Array.isArray(o) ? o : {}, sound = v => Array.isArray(v) && /^data:audio\//.test(v[0]) && Number.isFinite(v[1]);
 
+export const PLAIN_ID = /^((p|new-|living-)\d+|added-[a-z0-9]{12,})$/; // these say nothing about anybody. Older added ids have a name in them
+// What became of people whom visitors added: {hash of the added id: id in this file, or '' when taken out}
+export const settledIn = (v, has, to = i => i) => Object.fromEntries(Object.entries(picks(v)).filter(([k, i]) => /^[a-z0-9]{1,64}$/.test(k) && typeof i === 'string').map(([k, i]) => [k, has(i) ? to(i) : '']));
+// How a child came to these parents, where the file says it was a step, foster or guardian home
+export const viaIn = (p, ok) => { const v = Object.fromEntries(list(p.parents).map(i => [i, picks(p.via)[i]]).filter(([i, k]) => KINDS.includes(k) && ok(i))); return Object.keys(v).length ? {via: v} : {}; };
+const recent = (p, date, now) => { const y = yearSpan(date), d = yearSpan(p.death), b = yearSpan(p.birth); return y && y.max < Infinity ? y.max >= now - YEARS : !(d && d.max < now - YEARS) && !(b && b.max < now - 2 * YEARS); };
+const others = (p, by) => { // the parents who are not shown, by the kind of link. That somebody was adopted is never said
+  const l = list(p.x?.other).map(i => by.get(i)).filter(Boolean).slice(0, 4), of = p.x?.otherKind || {}, say = [['', 'parent'], ['step', 'step-parent'], ['foster', 'foster parent'], ['guardian', 'guardian']];
+  return say.map(([k, w]) => [l.filter(o => (KINDS.includes(of[o.id]) ? of[o.id] : '') === k).map(o => o.name), w]).filter(([n]) => n.length).map(([n, w]) => 'The records also name ' + n.join(' and ') + ' as ' + (n.length > 1 ? w + 's.' : 'a ' + w + '.'));
+};
+
 // Makes the tree that may leave the maker. It writes only the fields listed here, so nothing else from the file can slip through.
 // raw: {config, people, photos, story, journeys, book, voice}. notes: true puts the notes in as stories, or a function that says yes or no for each person.
-// Gives {raw, left: photos left out, captions: how many had words taken out, pages: numbers of the book pages that name somebody living}
-export function protect(raw, {living, mode = 'names', notes = false, keepPhotos = false} = {}) {
-  const people = raw.people || [], {tell, names, speaks} = storyKeeper(people, living), ids = new Map(), used = new Set(people.map(p => p.id)), pics = new Set(); let n = 0;
+// known: the wider family, used only to recognise the names of living people. Nobody in it is written.
+// Gives {raw, left: photos left out, captions: how many had words taken out, pages: numbers of the book pages that name somebody living, words: ids whose story lost sentences,
+// cut: ids whose story was too long, renamed: {old id: new id}, titles: which of title, family and bookTitle name somebody living}
+export function protect(raw, {living, mode = 'names', notes = false, keepPhotos = false, known = [], now = new Date().getFullYear()} = {}) {
+  const people = raw.people || [], {tell, names, speaks} = storyKeeper(people, living, {now, known}), lost = [], cut = [], ids = new Map(), used = new Set(people.map(p => p.id)), pics = new Set(); let n = 0;
   // ids are sometimes made from names and years, so living people get a new plain one
-  for (const p of people) if (living.has(p.id) && !/^(p|new-|living-)\d+$/.test(p.id)) { let id; do id = 'living-' + ++n; while (used.has(id)); used.add(id); ids.set(p.id, id); }
+  for (const p of people) if (living.has(p.id) && !PLAIN_ID.test(p.id)) { let id; do id = 'living-' + ++n; while (used.has(id)); used.add(id); ids.set(p.id, id); }
   const to = i => ids.get(i) || i, by = new Map(people.map(p => [p.id, p])), about = (who, s) => speaks(s) || ((mode !== 'names' || /\d/.test(s)) && who.some(i => names(i, s)));
-  const c = picks(raw.config), d = picks(c.dedication), ded = strings(d, ['to', 'line', 'photo']), out = {v: 1, config: {...strings(c, ['title', 'family', 'bookTitle', 'id', 'shows']), ...(c.made === 1 && {made: 1}), ...(Object.keys(ded).length && {dedication: ded}), heart: list(c.heart).map(to)}, people: people.map(p => {
-    const links = {parents: p.parents.map(to), spouses: p.spouses.map(s => living.has(p.id) || living.has(s.id) ? {id: to(s.id)} : {id: s.id, ...(s.married && {married: s.married}), ...(s.place && {place: scrub(s.place, true)})})};
-    if (living.has(p.id)) return {...BLANK, id: to(p.id), name: livingName(p, mode), sex: p.sex, ...links, living: true};
-    const others = (p.x?.other || []).map(i => by.get(i)).filter(Boolean), extra = others.length && !others.some(o => living.has(o.id)) ? ['The records also name ' + others.slice(0, 4).map(o => o.name).join(' and ') + (others.length > 1 ? ' as parents.' : ' as a parent.')] : [];
-    const kept = s => names(p.id, s) ? '' : scrub(s), bio = [tell(p.id, p.bio), ...(p.x?.facts || []).map(kept), ...extra, (typeof notes === 'function' ? notes(p.id) : notes) && tell(p.id, p.x?.note)].filter(Boolean).join(' ').slice(0, 6000);
-    return {...BLANK, id: p.id, name: scrub(p.name, true), sex: p.sex, birth: scrub(p.birth, true), birthPlace: scrub(p.birthPlace, true), death: saysAlive(p.death) || saysNothing(p.death) ? '' : scrub(p.death, true), deathPlace: scrub(p.deathPlace, true), burial: scrub(p.burial, true), ...links, ...(p.loved && {loved: true}), ...(p.order != null && {order: p.order}), bio, confidence: p.confidence || 'high',
+  const c = picks(raw.config), d = picks(c.dedication), ded = strings(d, ['to', 'line', 'photo']), out = {v: 1, config: {...strings(c, ['title', 'family', 'bookTitle', 'id', 'shows']), ...(c.made === 1 && {made: 1}), ...(c.settled && {settled: settledIn(c.settled, i => by.has(i), to)}), ...(Object.keys(ded).length && {dedication: ded}), heart: list(c.heart).map(to)}, people: people.map(p => {
+    const place = (s, date) => recent(p, date, now) ? noHouse(s) : scrub(s, true), links = {parents: p.parents.map(to), spouses: p.spouses.map(s => living.has(p.id) || living.has(s.id) ? {id: to(s.id)} : {id: s.id, ...(s.married && {married: s.married}), ...(s.place && {place: place(s.place, s.married)}), ...(s.ended === true && {ended: true}), ...(typeof s.wed === 'boolean' && {wed: s.wed})})};
+    const first = p.familyFirst === true && p.x?.surname !== ''; // a name typed anew has lost its last name, so nobody knows its order
+    if (living.has(p.id)) return {...BLANK, id: to(p.id), name: livingName(p, mode), sex: p.sex, ...links, ...(mode === 'names' && first && {familyFirst: true}), living: true};
+    const extra = list(p.x?.other).some(i => living.has(i)) ? [] : others(p, by), noted = !!p.x?.note && !!(typeof notes === 'function' ? notes(p.id) : notes);
+    const kept = s => names(p.id, s) ? '' : scrub(s), own = tell(p.id, p.bio), note = noted ? tell(p.id, p.x.note) : '', facts = [...(p.x?.facts || []).map(kept), ...extra].filter(Boolean).join(' '), whole = [own, facts, note].filter(Boolean).join('\n\n'), bio = shorten(whole);
+    if (own !== scrub(p.bio) || (noted && note !== scrub(p.x.note))) lost.push(p.id); if (bio !== whole || (noted && p.x.long)) cut.push(p.id);
+    return {...BLANK, id: p.id, name: scrub(p.name, true), sex: p.sex, birth: scrub(p.birth, true), birthPlace: place(p.birthPlace, p.birth), death: saysAlive(p.death) || saysNothing(p.death) ? '' : scrub(p.death, true), deathPlace: place(p.deathPlace, p.death), burial: place(p.burial, p.death), ...links, ...viaIn(p, i => !living.has(i) && by.has(i)), ...(first && {familyFirst: true}), ...(p.loved && {loved: true}), ...(p.order != null && {order: p.order}), bio, confidence: p.confidence || 'high',
       sources: (p.sources || []).filter(s => !names(p.id, s.title || '') && !names(p.id, decode(s.url))).map(s => ({title: scrub(s.title), url: /^https?:\/\//.test(s.url || '') && !/@/.test(decode(s.url)) ? s.url : ''})).filter(s => s.title || s.url), conflicts: (p.conflicts || []).map(c => kept(String(c))).filter(Boolean)};
   })};
   let left = 0, captions = 0; const face = Object.entries(raw.photos?.portraits || {}).filter(([i]) => by.has(i) && !living.has(i)), gallery = list(raw.photos?.gallery).filter(g => { const bad = !keepPhotos && list(g.people).some(i => living.has(i)); left += bad; return !bad; }).map(g => {
@@ -133,7 +197,7 @@ export function protect(raw, {living, mode = 'names', notes = false, keepPhotos 
     const P = picks(raw.journeys.places), places = Object.fromEntries([...new Set(kept.flatMap(j => j.path))].filter(k => Object.hasOwn(P, k) && P[k]).map(k => [k, {...only({lat: +P[k].lat, lon: +P[k].lon}, ['lat', 'lon']), ...strings(P[k], ['name']), ...(P[k].via && {via: P[k].via === true ? true : text(P[k].via)})}]));
     out.journeys = {places, journeys: kept, births: list(raw.journeys.births).filter(b => b && by.has(b.id) && !living.has(b.id)).map(b => ({...strings(b, ['id', 'place']), ...only(b, ['lat', 'lon'])}))};
   }
-  return {raw: out, left, captions, pages};
+  return {raw: out, left, captions, pages, words: lost, cut, renamed: Object.fromEntries(ids), titles: ['title', 'family', 'bookTitle'].filter(k => out.config[k] && speaks(out.config[k]))};
 }
 // The last guard, for a tree that did not come through the maker: written by hand, or sent to a website. It takes any shape of data and never throws.
 // The page (src/tree.js) and scripts/build.mjs use it, and a website that keeps trees should run it before it saves or sends one.
@@ -142,9 +206,9 @@ export function protect(raw, {living, mode = 'names', notes = false, keepPhotos 
 export function guard(raw, {now} = {}) {
   raw = picks(raw); const real = new Date().getFullYear(), people = list(raw.people).filter(p => p && typeof p === 'object' && !Array.isArray(p)), id = v => text(v), who = v => list(v).map(id).filter(Boolean);
   const living = findLiving(people.map(p => ({id: id(p.id), birth: text(p.birth), death: text(p.death), burial: text(p.burial), parents: who(p.parents), spouses: list(p.spouses).filter(s => s && typeof s === 'object').map(s => ({id: id(s.id), married: text(s.married)})), living: p.living, loved: p.loved === true})), {now: Number.isInteger(now) && now > 1000 ? Math.min(now, real) : real, trust: true});
-  const L = i => living.has(id(i)), blanked = [], secret = p => ['birth', 'birthPlace', 'death', 'deathPlace', 'burial', 'bio', 'loved', 'x'].some(k => p[k]) || list(p.sources).length || list(p.conflicts).length || list(p.spouses).some(s => s?.married || s?.place) || plainName(p.name) !== text(p.name).trim();
-  const out = {...raw, people: people.map(p => { if (!L(p.id)) return {...p, living: false, spouses: list(p.spouses).filter(s => s && typeof s === 'object').map(s => L(s.id) ? {id: s.id} : s)}; if (secret(p)) blanked.push(plainName(p.name) || 'Living');
-    return {id: p.id, name: text(p.name).trim() ? plainName(p.name) || 'Living' : '', sex: p.sex, parents: list(p.parents), spouses: list(p.spouses).filter(s => s && typeof s === 'object').map(s => ({id: s.id})), living: true, ...(Number.isFinite(p.order) && {order: p.order})}; })};
+  const L = i => living.has(id(i)), blanked = [], secret = p => ['birth', 'birthPlace', 'death', 'deathPlace', 'burial', 'bio', 'loved', 'x', 'via'].some(k => p[k]) || list(p.sources).length || list(p.conflicts).length || list(p.spouses).some(s => s?.married || s?.place || s?.ended !== undefined || s?.wed !== undefined) || plainName(p.name) !== text(p.name).trim();
+  const out = {...raw, people: people.map(p => { if (!L(p.id)) { const {via, ...q} = p; return {...q, ...viaIn(p, i => !L(i)), living: false, spouses: list(p.spouses).filter(s => s && typeof s === 'object').map(s => L(s.id) ? {id: s.id} : s)}; } if (secret(p)) blanked.push(plainName(p.name) || 'Living');
+    return {id: p.id, name: text(p.name).trim() ? plainName(p.name) || 'Living' : '', sex: p.sex, parents: list(p.parents), spouses: list(p.spouses).filter(s => s && typeof s === 'object').map(s => ({id: s.id})), living: true, ...(p.familyFirst === true && {familyFirst: true}), ...(Number.isFinite(p.order) && {order: p.order})}; })};
   let photos = 0; if (raw.photos && living.size) { const g = list(raw.photos.gallery), keep = g.filter(x => !who(x?.people).some(L)), faces = Object.entries(picks(raw.photos.portraits)), shown = faces.filter(([i]) => !L(i)); photos = g.length - keep.length + faces.length - shown.length; out.photos = {...raw.photos, portraits: Object.fromEntries(shown), gallery: keep}; }
   const J = raw.journeys; if (J && typeof J === 'object' && living.size) out.journeys = {...J, ...(J.births && {births: list(J.births).filter(b => b && !L(b.id))}), ...(J.journeys && {journeys: list(J.journeys).filter(j => j && !(who(j.who).length && who(j.who).every(L))).map(j => Array.isArray(j.who) ? {...j, who: j.who.filter(i => !L(i))} : j)})};
   return {raw: out, living, blanked, photos};

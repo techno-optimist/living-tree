@@ -1,14 +1,17 @@
 // Small questions about a family: who is above, who is below, who joins the tree, and who makes a good heart. Pure.
+import {yearSpan} from './dates.js';
 export function indexOf(people) {
   const by = new Map(people.map(p => [p.id, p])), kids = new Map();
   for (const p of people) for (const q of p.parents) if (by.has(q)) { const a = kids.get(q); a ? a.push(p.id) : kids.set(q, [p.id]); }
   const mates = new Map(); const add = (a, b) => { if (!by.has(a) || !by.has(b) || a === b) return; const s = mates.get(a); s ? s.includes(b) || s.push(b) : mates.set(a, [b]); };
   for (const p of people) { for (const s of p.spouses) { add(p.id, s.id); add(s.id, p.id); } if (p.parents.length > 1) { add(p.parents[0], p.parents[1]); add(p.parents[1], p.parents[0]); } }
-  return {by, up: id => (by.get(id)?.parents || []).filter(i => by.has(i)), down: id => kids.get(id) || [], mates: id => mates.get(id) || []};
+  // the other parents that a file names for somebody who has died. Never for anyone who may be living: that is theirs to tell
+  const kin = new Map(), line = new Date().getFullYear() - 110; for (const p of people) if (p.x?.other?.length && !p.x.says && (p.x.dead || yearSpan(p.birth)?.max < line)) for (const i of p.x.other) if (by.has(i)) for (const [a, b] of [[p.id, i], [i, p.id]]) kin.get(a)?.push(b) || kin.set(a, [b]);
+  return {by, other: id => kin.get(id) || [], up: id => (by.get(id)?.parents || []).filter(i => by.has(i)), down: id => kids.get(id) || [], mates: id => mates.get(id) || []};
 }
 export function reach(ids, step) { const seen = new Set(), todo = [...ids], from = new Set(ids); while (todo.length) for (const i of step(todo.pop())) if (!seen.has(i) && !from.has(i)) { seen.add(i); todo.push(i); } return seen; }
 export const roots = (x, heart) => reach(heart, x.up), branches = (x, heart) => reach(heart, x.down);
-export const joined = (x, heart) => { const s = reach(heart, i => [...x.up(i), ...x.down(i), ...x.mates(i)]); for (const i of heart) s.add(i); return s; };
+export const joined = (x, heart) => { const s = reach(heart, i => [...x.up(i), ...x.down(i), ...x.mates(i), ...x.other(i)]); for (const i of heart) s.add(i); return s; };
 // How many generations up or down
 export function depth(ids, step) { let ring = [...ids], n = 0; const seen = new Set(ring); for (;;) { const next = []; for (const i of ring) for (const j of step(i)) if (!seen.has(j)) { seen.add(j); next.push(j); } if (!next.length) return n; n++; ring = next; } }
 
@@ -16,7 +19,7 @@ export function depth(ids, step) { let ring = [...ids], n = 0; const seen = new 
 export function nearest(x, heart, most) {
   const keep = new Set(heart), take = ring => { const next = []; for (const i of ring) if (!keep.has(i) && keep.size < most) { keep.add(i); next.push(i); } return next; };
   let up = [...heart], down = [...heart]; while (up.length || down.length) { up = take(up.flatMap(x.up)); down = take(down.flatMap(x.down)); }
-  let ring = [...keep]; while (ring.length && keep.size < most) ring = take(ring.flatMap(i => [...x.mates(i), ...x.up(i), ...x.down(i)])); return keep;
+  let ring = [...keep]; while (ring.length && keep.size < most) ring = take(ring.flatMap(i => [...x.mates(i), ...x.up(i), ...x.down(i), ...x.other(i)])); return keep;
 }
 export function onlyThese(people, keep) { return people.filter(p => keep.has(p.id)).map(p => ({...p, parents: p.parents.filter(i => keep.has(i)), spouses: p.spouses.filter(s => keep.has(s.id))})); }
 
