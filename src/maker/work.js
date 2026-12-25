@@ -1,6 +1,6 @@
 // What the maker is holding: the family, the choices, and every step back. Nothing here is written to disk or sent anywhere.
 import {findLiving, protect, livingName, plainName, storyKeeper, cutUp, PLAIN_ID, YEARS} from '../import/privacy.js';
-import {indexOf, joined, nearest, onlyThese, suggestHearts} from '../import/family.js';
+import {indexOf, joined, nearest, onlyThese, suggestHearts, tie, bondOf} from '../import/family.js';
 import {match, judge, keepIds, rename, renameIn, bring, extra, flat, named} from '../import/same.js';
 import {hash, addedId, personId, takenOut} from '../import/added.js';
 import {leftOut, typed, besides} from './words.js';
@@ -40,6 +40,8 @@ function renew(old, base, wasLiving, patch) {
   // somebody typed by hand keeps what was typed, where the newer file says nothing
   const list = read.map(p => { const q = was.get(p.id); if (!q || !byHand(q) || wasLiving.has(p.id)) return p; const more = Object.fromEntries(['birth', 'birthPlace', 'death', 'deathPlace', 'burial'].filter(k => !p[k] && q[k]).map(k => [k, q[k]])); return p.x?.says ? p : {...p, ...more, x: {...p.x, dead: true}}; });
   for (const p of list) { const q = was.get(p.id); if (q && named(q) && flat(q.name) !== flat(p.name)) p.x = {...p.x, aka: [...(p.x?.aka || []), ...(q.x?.aka || []), q.name]}; } // a name that was put right is still recognised in the words of the family
+  // whether a couple married, and when, may have been said by the family. It stays where the newer file says nothing about it
+  const X0 = indexOf(old.people), X1 = indexOf(list), here0 = i => was.has(i) && !wasLiving.has(i), said = list.map(p => p.spouses.map(s => { const t = here0(p.id) && here0(s.id) && !bondOf(tie(X1, p.id, s.id)) && tie(X0, p.id, s.id); return t && bondOf(t) ? t : s; })); list.forEach((p, i) => { p.spouses = said[i]; });
   const missing = old.people.filter(p => !now.has(p.id)), r = bring(list, old.people, new Map([...now].map(i => [i, i])), missing.filter(byHand).map(p => mark(p, wasLiving.has(p.id)))); let {people} = r;
   // what was decided about the living stays, unless the newer file has a clear record. Never the other way round
   const over = Object.fromEntries(Object.entries(old.over).filter(([i]) => now.has(i) || r.people.some(p => p.id === i))), line = new Date().getFullYear() - YEARS, next = findLiving(people, {over}), died = [], alive = [], stories = [], lines = []; let noted = false;
@@ -129,6 +131,13 @@ export function createWork() {
     // A note that was removed on the page while the maker was closed must not come back with the work that was kept, nor with Undo. gone: hashes of notes. (Removing a person opens the page again, so no work is kept then)
     forget(gone) {
       const out = takenOut(gone), clean = v => v.capsule.some(n => out(n.id)) || gone.some(i => !/^added-/.test(i) && !v.shut.includes(i)) ? {...v, capsule: v.capsule.filter(n => !out(n.id)), shut: [...new Set([...v.shut, ...gone.filter(i => !/^added-/.test(i))])]} : v; s = clean(s); for (const p of past) p.s = clean(p.s);
+    },
+    // What is known of two partners: '' (nothing), 'wed', 'ended' or 'not'. A day and a place that were there wait in "was" (only here, never written), so a wrong touch loses nothing
+    tie: (a, b) => tie(work.x, a, b), bond: (a, b) => bondOf(work.tie(a, b)),
+    wed(a, b, how, married) {
+      const t = work.tie(a, b), old = t.married || t.place ? {married: t.married, place: t.place} : t.was || {}, day = married ?? old.married, now = /wed|ended/.test(how) ? {...(day && {married: day}), ...(old.place && {place: old.place}), ...(how === 'ended' && {ended: true}), wed: true} : {...(how === 'not' && {wed: false}), ...((old.married || old.place) && {was: old})};
+      const put = (p, id) => ({...p, spouses: [...p.spouses.filter(s => s.id !== id), {id, ...now}]}), at = (p, id) => { const i = p.spouses.findIndex(s => s.id === id), q = put(p, id); if (i >= 0) q.spouses.splice(i, 0, q.spouses.pop()); return q; }; // everyone keeps their place in the row
+      work.set({people: s.people.map(p => p.id === a ? at(p, b) : p.id === b ? at(p, a) : p)}, 'a marriage', {quiet: true, key: married === undefined ? '' : 'wed' + a + b});
     },
     freshId: () => { let id; do id = personId('new-'); while (work.person(id)); return id; },
     remember: (...ids) => [...s.known, ...ids.map(work.person).filter(Boolean)], // how they stood together before a link is taken out, so names are still recognised in the notes

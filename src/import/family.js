@@ -9,6 +9,8 @@ export function indexOf(people) {
   const kin = new Map(), line = new Date().getFullYear() - 110; for (const p of people) if (p.x?.other?.length && !p.x.says && (p.x.dead || yearSpan(p.birth)?.max < line)) for (const i of p.x.other) if (by.has(i)) for (const [a, b] of [[p.id, i], [i, p.id]]) kin.get(a)?.push(b) || kin.set(a, [b]);
   return {by, other: id => kin.get(id) || [], up: id => (by.get(id)?.parents || []).filter(i => by.has(i)), down: id => kids.get(id) || [], mates: id => mates.get(id) || []};
 }
+// What is written about two partners, on either side. And in one word: 'wed', 'ended', 'not', or '' when nothing is (the same order as bond in src/kin.js)
+export const tie = (x, a, b) => ({...x.by.get(b)?.spouses.find(s => s.id === a), ...x.by.get(a)?.spouses.find(s => s.id === b), id: b}), bondOf = t => t.ended ? 'ended' : t.wed === false ? 'not' : t.wed || t.married || t.place ? 'wed' : '';
 export function reach(ids, step) { const seen = new Set(), todo = [...ids], from = new Set(ids); while (todo.length) for (const i of step(todo.pop())) if (!seen.has(i) && !from.has(i)) { seen.add(i); todo.push(i); } return seen; }
 export const roots = (x, heart) => reach(heart, x.up), branches = (x, heart) => reach(heart, x.down);
 export const joined = (x, heart) => { const s = reach(heart, i => [...x.up(i), ...x.down(i), ...x.mates(i), ...x.other(i)]); for (const i of heart) s.add(i); return s; };

@@ -1,7 +1,7 @@
 // The family's own words when a newer file or a second copy comes in: what is theirs, what a file wrote, and what a relative's copy has that this tree does not. Pure.
 import {cutUp, plainName, livingName} from '../import/privacy.js';
 import {flat, named} from '../import/same.js';
-import {indexOf} from '../import/family.js';
+import {indexOf, tie} from '../import/family.js';
 import {personId} from '../import/added.js';
 
 // The sentences that are in one text and no longer in the other
@@ -40,7 +40,8 @@ export function besides(s, t, to, living, {apart = [], title = ''} = {}) {
     if (theirs && theirs !== mine) { const facts = !!q.x?.facts?.length || !!q.x?.note, words = mine || facts ? typed(theirs, q).bio : theirs; if (words && (living.has(j) || (mine && leftOut(words, mine).length))) stay.stories.push(name(p.id)); else if (words && !mine) out.stories[j] = words; }
     // a date, a name or a link that is not the same here
     const say = v => plainName(v.name), other = named(p) && named(q) && (t.config?.shows || 'names') === 'names' && flat(say(p)) !== flat(say(q)) && flat(livingName(p, 'names')) !== flat(livingName(q, 'names')), more = ['birth', 'birthPlace', 'death', 'deathPlace', 'burial'].some(k => p[k] && p[k] !== q[k] && !(sure(String(q[k] || '')) && String(q[k] || '').endsWith(p[k])));
-    const link = (a, b) => a.some(i => to.has(i) && M.has(to.get(i)) && !b.includes(to.get(i))); if (other || more || link(Y.up(p.id), X.up(j)) || link(Y.mates(p.id), X.mates(j))) stay.dates.push(name(p.id));
+    const link = (a, b) => a.some(i => to.has(i) && M.has(to.get(i)) && !b.includes(to.get(i))); const vows = Y.mates(p.id).some(i => { const a = tie(Y, p.id, i), k = to.get(i); if (!M.has(k)) return false; const b = tie(X, j, k); return ['married', 'place', 'ended', 'wed'].some(f => a[f] !== undefined && a[f] !== '' && a[f] !== b[f] && !(f === 'place' && String(b.place || '').endsWith(a.place))); }); // a marriage
+    if (other || more || vows || link(Y.up(p.id), X.up(j)) || link(Y.mates(p.id), X.mates(j))) stay.dates.push(name(p.id));
   }
   const ids = new Map(), have = new Set([...s.gallery.map(g => g.id), ...M.keys()]);
   for (const g of t.photos?.gallery || []) {
