@@ -1,4 +1,4 @@
-import './fonts.css';
+import './fonts.css';import './fresh.js'; // first, before the page is read
 import * as bus from './bus.js';import * as data from './data.js';
 import {createEngine} from './engine.js';import {createUI} from './ui.js';import {createIntro,createFilm} from './story.js';import {createSound} from './sound.js';import {createJourneys} from './journeys.js';import * as kin from './kin.js';import {dedication,openBook} from './book.js';
 import {createPlain} from './ui/plain.js';import {openMaker} from './ui/make.js';
