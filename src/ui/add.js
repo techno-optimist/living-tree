@@ -57,7 +57,7 @@ export function createAdd({panel, go, welcome, changed}) {
   }
   const note = () => h('p', {class: 'ui-mute', style: 'margin-top:22px'}, 'New people stay on this device only, until you save a copy for the family. Please ask before adding someone else’s name.');
   function make() {
-    const recs = [], rec = (p, parents, spouses = []) => { const r = {id: store.newId(p.name), name: p.name, sex: p.sex, parents, spouses: spouses.map(id => ({id}))}; recs.push(r); return r.id; };
+    const recs = [], rec = (p, parents, spouses = []) => { const r = {id: store.newId(), name: p.name, sex: p.sex, parents, spouses: spouses.map(id => ({id}))}; recs.push(r); return r.id; };
     let mine;
     if (married) mine = rec(me, [], [known]);
     else {
@@ -69,10 +69,10 @@ export function createAdd({panel, go, welcome, changed}) {
     panel.close(true); welcome(mine, people);
   }
   function manage() {
-    const list = store.added(); if (!list.length) return null;
+    const list = store.added(), wait = store.waiting(), gap = wait.length > 0 && h('p', {class: 'ui-mute', style: 'margin-top:14px'}, 'Not shown in this copy of the tree, because the people they stand beside are not in it: ' + wait.map(r => r.name).join(', ') + '. They are still kept on this device.'); if (!list.length) return gap && h('section', {class: 'ui-sec ui-mine'}, gap);
     return h('section', {class: 'ui-sec ui-mine'}, h('h3', null, list.length === 1 ? 'You have added 1 person' : 'You have added ' + list.length + ' people'),
       h('ul', null, list.map(r => { const li = h('li', null, btn(r.name, () => found(r.id)), btn('Remove', () => ask(r.id, li), {class: 'ui-mute', aria: 'Remove ' + r.name})); return li; })),
-      h('div', {class: 'ui-acts'}, saveBtn('ui-line')), h('p', {class: 'ui-mute', style: 'margin-top:14px'}, store.remembers ? 'They stay on this device only, until you save a copy for the family.' : 'This browser cannot remember them. Save a copy now to keep them.'));
+      h('div', {class: 'ui-acts'}, saveBtn('ui-line')), h('p', {class: 'ui-mute', style: 'margin-top:14px'}, store.remembers ? 'They stay on this device only, until you save a copy for the family.' : 'This browser cannot remember them. Save a copy now to keep them.'), gap);
   }
   function ask(id, where) {
     const more = store.alsoGoes(id).map(i => BY_ID.get(i)?.name).filter(Boolean), n = BY_ID.get(id).name;

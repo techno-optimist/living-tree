@@ -4,6 +4,7 @@ import esbuild from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {readAdded} from '../src/import/added.js';
 import {guard, nameFinder, PLAIN_ID, settledIn} from '../src/import/privacy.js';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), tree = process.argv[2] || path.join(root, 'sample/tree.json'), out = process.argv[3] || path.join(root, 'dist/living-tree.html');
 const stop = m => { console.error(m); process.exit(1); }, read = f => fs.readFileSync(path.join(root, f), 'utf8'), list = v => Array.isArray(v) ? v : [];
@@ -22,11 +23,12 @@ if (ids.size) {
   each(raw.story, 'chapters', c => ({...swap(c, 'focus', 'near', 'way', 'ring', 'dark'), ...(c?.see && typeof c.see === 'object' && {see: Object.fromEntries(Object.entries(c.see).map(([k, v]) => [k, to(v)]))})}));
 }
 
+const {notes} = readAdded({notes: raw.notes}); delete raw.notes; // notes for the time capsule go where visitors' notes go
 const r = await esbuild.build({entryPoints: [path.join(root, 'src/main.js')], bundle: true, minify: true, write: false, format: 'esm', target: 'es2022', outdir: '/x', absWorkingDir: root, nodePaths: [path.join(root, 'node_modules')], loader: {'.woff2': 'dataurl', '.jpg': 'dataurl', '.mp3': 'dataurl', '.json': 'json'}, logLevel: 'warning'});
 const safe = s => s.replaceAll('</script', '<\\/script'), css = r.outputFiles.find(f => f.path.endsWith('.css'))?.text || '', [top, ...rest] = read('NOTICES.txt').split(/\n(?==+\n)/), rule = '='.repeat(72);
 // every mark is filled in one pass, so words in the family's data can never take the place of another part
 const fill = {NOTICES: safe([top, rule + '\n\nTHE LIVING TREE\n\n' + read('LICENSE'), ...rest].join('\n')), TREE: JSON.stringify(raw).replace(/</g, '\\' + 'u003c'), APP: safe(r.outputFiles.find(f => f.path.endsWith('.js')).text)};
-const html = read('index.html').replace('</style>', () => css + '</style>').replace(/\/\*(NOTICES|TREE|APP)\*\//g, (m, k) => fill[k]);
+const html = read('index.html').replace('</style>', () => css + '</style>').replace(/\/\*(NOTICES|TREE|APP)\*\//g, (m, k) => fill[k]).replace('<script type="text/plain" id="notices">', m => (notes.length ? '<script type="application/json" id="ui-added-people">' + JSON.stringify({v: 1, people: [], notes}).replace(/</g, '\\' + 'u003c') + '</' + 'script>' : '') + m);
 fs.mkdirSync(path.dirname(path.resolve(out)), {recursive: true}); fs.writeFileSync(out, html); console.log('built', out, (html.length / 1e6).toFixed(2) + ' MB');
 
 const some = l => l.slice(0, 12).join(', ') + (l.length > 12 ? ' and ' + (l.length - 12) + ' more' : '');
