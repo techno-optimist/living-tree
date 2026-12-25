@@ -6,13 +6,29 @@ const HEART_YEAR = 1869, TOP_YEAR = 2026, DEPTH = 289; // the drawing was made f
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const yearIn = s => /\bBC\b/.test(s || '') ? 0 : +(String(s || '').match(/\b(1[0-9]{3}|20\d\d)\b/) || [0])[0];
 
+// The one year to show for a date, in few words, and never surer than the date itself: '1871', 'about 1868', 'after 1830', '1712/13', '955', '44 BC'.
+export function shortDate(s) {
+  s = String(s || '').trim(); const bc = s.match(/\b0*(\d{1,4}) BC\b/); let y = bc ? bc[1] + ' BC' : (s.match(/\b(?:1\d{3}|20\d\d)(?:\/\d{2,4})?\b/) || [''])[0]; if (!y) y = earlyYear(s) ? String(earlyYear(s)) : ''; if (!y) return '';
+  if (/^(before|bef|until|by)\b/i.test(s)) return 'before ' + y; if (/^(after|aft|since)\b/i.test(s)) return 'after ' + y;
+  return /^(about|abt|around|between|bet|from|circa|ca?|cir|est|cal|calc|int|say|maybe|perhaps|possibly|probably)\b|^~|\?|\d{4}s\b/i.test(s) ? 'about ' + y : y;
+}
+const earlyYear = s => /\bBC\b/.test(s || '') || yearIn(s) ? 0 : +(String(s || '').match(/^(?:[a-z]+ )+(0\d{3}|[1-9]\d\d)\b/i) || String(s || '').match(/(?:^|\s)(0\d{3}|[1-9]\d\d)$/) || [0, 0])[1]; // a year before 1000, as in '0923' or '23 Nov 0955'
+
+// In some places the family name comes first. A file that says so marks the person. With no mark at all, this is a guess from how names are handed down.
+export function guessFamilyFirst(people) {
+  if (people.some(p => p.familyFirst)) return false; const by = new Map(people.map(p => [p.id, p])), clean = p => String(p.name || '').replace(/\s*\([^)]*\)/g, '').replace(/[/]/g, ' ').replace(/\s+/g, ' ').trim();
+  const inherits = at => { let n = 0, all = 0; for (const p of people) { const w = clean(p).split(' '); if (w.length < 2 || /^unknown\b/i.test(w[0])) continue; for (const q of p.parents) { const v = clean(by.get(q)).split(' '); if (v.length > 1 && !/^unknown\b/i.test(v[0])) { all++; if (w.at(at) === v.at(at)) n++; } } } return all ? n / all : 0; };
+  return inherits(0) > .3 && inherits(0) > inherits(-1);
+}
+const KINDS = ['step', 'foster', 'guardian'];
+
 // A file written by hand may hold anything. These give back the right kind of thing, or nothing.
 const list = v => Array.isArray(v) ? v : [], object = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {}, text = v => typeof v === 'string' ? v : typeof v === 'number' && Number.isFinite(v) ? String(v) : '';
 const picture = s => typeof s === 'string' && /^data:image\//i.test(s), WORDS = ['name', 'birth', 'birthPlace', 'death', 'deathPlace', 'burial', 'bio'];
 function person(p) {
   const words = {}; for (const k of WORDS) words[k] = text(p[k]);
-  return {...p, ...words, id: text(p.id), sex: ['M', 'F'].includes(p.sex) ? p.sex : 'U', loved: p.loved === true, living: typeof p.living === 'boolean' ? p.living : undefined, order: Number.isFinite(p.order) ? p.order : undefined, x: undefined, confidence: ['high', 'medium', 'low'].includes(p.confidence) ? p.confidence : 'high',
-    parents: [...new Set((Array.isArray(p.parents) ? p.parents : [p.parents]).map(text).filter(Boolean))], spouses: list(p.spouses).map(s => ({...object(s), id: text(s?.id ?? s), married: text(s?.married), place: text(s?.place)})),
+  return {...p, ...words, id: text(p.id), sex: ['M', 'F'].includes(p.sex) ? p.sex : 'U', loved: p.loved === true, familyFirst: p.familyFirst === true || undefined, via: object(p.via), living: typeof p.living === 'boolean' ? p.living : undefined, order: Number.isFinite(p.order) ? p.order : undefined, x: undefined, confidence: ['high', 'medium', 'low'].includes(p.confidence) ? p.confidence : 'high',
+    parents: [...new Set((Array.isArray(p.parents) ? p.parents : [p.parents]).map(text).filter(Boolean))], spouses: list(p.spouses).map(s => ({...object(s), id: text(s?.id ?? s), married: text(s?.married), place: text(s?.place), ended: s?.ended === true || undefined, wed: typeof s?.wed === 'boolean' ? s.wed : undefined})),
     sources: list(p.sources).filter(s => s && typeof s === 'object').map(s => ({...s, title: text(s.title), url: text(s.url)})), conflicts: list(p.conflicts).map(text).filter(Boolean)};
 }
 
@@ -27,7 +43,9 @@ export function prepare(raw) {
   const safe = guard({people: known, photos: {portraits: object(photos.portraits), gallery: list(photos.gallery).filter(g => g && typeof g === 'object')}, journeys: raw.journeys}, {now: config.now}), living = safe.living, people = safe.raw.people.map(person);
   const by = new Map(people.map(p => [p.id, p]));
   for (const p of people) { p.parents = p.parents.filter(i => by.has(i) && i !== p.id).slice(0, 2); p.spouses = p.spouses.filter(s => by.has(s.id) && s.id !== p.id); }
-  for (const p of people) for (const s of p.spouses) { const o = by.get(s.id); if (!o.spouses.some(z => z.id === p.id)) o.spouses.push({...s, id: p.id}); }
+  for (const p of people) for (const s of p.spouses) { const o = by.get(s.id); const z = o.spouses.find(z => z.id === p.id); if (!z) o.spouses.push({...s, id: p.id}); else { z.married ||= s.married; z.place ||= s.place; z.ended ||= s.ended; z.wed ??= s.wed; } }
+  // what a marriage or a home was like is only told when both people have died
+  for (const p of people) { for (const s of p.spouses) if (p.living || by.get(s.id).living) { delete s.ended; delete s.wed; } const via = p.living ? [] : p.parents.filter(i => KINDS.includes(p.via[i]) && !by.get(i).living).map(i => [i, p.via[i]]); if (via.length) p.via = Object.fromEntries(via); else delete p.via; }
   const kids = new Map(); for (const p of people) for (const q of p.parents) (kids.get(q) || kids.set(q, []).get(q)).push(p.id);
   const near = p => [...p.parents.map(i => [i, -1]), ...(kids.get(p.id) || []).map(i => [i, 1]), ...p.spouses.map(s => [s.id, 0])];
   let heart = [...new Set((Array.isArray(config.heart) ? config.heart : [config.heart]).map(text))].filter(i => by.has(i)).slice(0, 2); if (!heart.length && people.length) heart = pickHeart(people, by, kids);
@@ -36,7 +54,7 @@ export function prepare(raw) {
   for (const p of people) delete p.gen; const walk = from => { let ring = from; while (ring.length) { const next = []; for (const id of ring) for (const [i, d] of near(by.get(id))) { const q = by.get(i); if (q.gen === undefined) { q.gen = by.get(id).gen + d; next.push(i); } } ring = next; } };
   for (const i of heart) by.get(i).gen = 0; walk(heart); for (const p of people) if (p.gen === undefined) { p.gen = 0; walk([p.id]); }
   // years: from the records, or a fair guess from the people around them
-  for (const p of people) { const y = p.living ? 0 : yearIn(p.birth) || (yearIn(p.death) ? yearIn(p.death) - 65 : 0); p.yearIsGuess = p.living || !yearIn(p.birth); p.year = y || undefined; }
+  for (const p of people) { const y = p.living ? 0 : yearIn(p.birth) || (yearIn(p.death) ? yearIn(p.death) - 65 : earlyYear(p.birth) || earlyYear(p.death) ? 1000 : 0); p.yearIsGuess = p.living || !yearIn(p.birth); p.year = y || undefined; }
   for (let pass = 0; pass < 60; pass++) { let left = 0; for (const p of people) { if (p.year !== undefined) continue; const g = near(p).filter(([i]) => by.get(i).year !== undefined).map(([i, d]) => by.get(i).year - d * 28); if (g.length) p.year = Math.round(g.reduce((a, b) => a + b, 0) / g.length); else left++; } if (!left) break; }
   const base = by.get(heart[0])?.year ?? (living.has(heart[0]) ? config.now - 30 - 28 * people.reduce((m, p) => Math.max(m, p.gen), 0) : 1900); for (const p of people) if (p.year === undefined) { p.year = base + p.gen * 28; }
   // a living person's light stands where the family around them puts it, to the nearest ten years, so the tree never gives away an age
@@ -50,7 +68,7 @@ export function prepare(raw) {
   const portraits = Object.assign(Object.create(null), Object.fromEntries(Object.entries(safe.raw.photos.portraits).filter(([, s]) => picture(s))));
   const gallery = safe.raw.photos.gallery.filter(g => picture(g.src)).map(g => ({...g, id: text(g.id), caption: text(g.caption), short: text(g.short), people: list(g.people).map(text)}));
   const voice = Object.assign(Object.create(null), Object.fromEntries(Object.entries(object(raw.voice)).filter(([, v]) => Array.isArray(v) && typeof v[0] === 'string' && /^data:/i.test(v[0]) && Number.isFinite(v[1])))), pages = list(raw.book).filter(b => b && typeof b === 'object'), whole = v => v && typeof v === 'object' && !Array.isArray(v) ? v : null;
-  return {config, people, heartYear: H, firstYear: first, now: config.now, toDrawn, toReal, photos: {portraits, gallery}, story: whole(raw.story), journeys: whole(safe.raw.journeys), book: pages.length ? pages : null, voice};
+  return {config, people, familyFirst: guessFamilyFirst(people), heartYear: H, firstYear: first, now: config.now, toDrawn, toReal, photos: {portraits, gallery}, story: whole(raw.story), journeys: whole(safe.raw.journeys), book: pages.length ? pages : null, voice};
 }
 
 // With no choice made, the heart is the couple with the most known family both above and below them.

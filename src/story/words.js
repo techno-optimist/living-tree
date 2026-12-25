@@ -19,7 +19,7 @@ const monthOf = w => w ? MONTHS.findIndex(m => m.toLowerCase().startsWith(w.toLo
 export function readDate(raw) {
   const s = String(raw || '').trim(), years = s.match(/\b(1\d{3}|20\d\d)\b/g); if (!years) return null;
   const y = +years[0], low = s.toLowerCase(), vague = text => ({ y, m: 0, d: 0, sure: false, text });
-  if (/^(bef|before|by)\b/.test(low)) return vague('before ' + y); if (/^(aft|after)\b/.test(low)) return vague('after ' + y);
+  if (/^(bef|before|by|until)\b/.test(low)) return vague('before ' + y); if (/^(aft|after)\b/.test(low)) return vague('after ' + y);
   if (years.length > 1 && years[1] !== years[0]) return vague('between ' + y + ' and ' + years[1]);
   if (/^(ab(ou)?t|around|circa|ca?|est|cal|int|say|maybe|perhaps|possibly|probably)\b|^~|\?|\b\d{4}\s*\/\s*\d|^(bet|between|from|to)\b/.test(low)) return vague('around ' + y);
   let m = 0, d = 0, k;
@@ -38,6 +38,11 @@ export function ageAt(born, then) {
   if (born.d && then.d) { const n = then.y - born.y - (then.m < born.m || (then.m === born.m && then.d < born.d) ? 1 : 0); return n < 0 ? null : { n, exact: true }; }
   return { n: then.y - born.y, exact: false };
 }
+
+// A sentence, to its full stop: "St. Olave, Kaldvik." and "Ada Quill Jr. Bell." do not end early.
+export const SENTENCE = /(?:[^.]|(?<=\b(?:St|Ste|Mt|Ft|Dr|Jr|Sr|Co|\p{Lu}))\.)*\./.source;
+// The other names the records give someone: a nickname, or a name from a marriage. The importer writes them as one sentence.
+export const alsoNamed = bio => [...String(bio || '').matchAll(new RegExp('(?<=^|\\s)Also recorded as (' + SENTENCE + ')', 'gu'))].map(m => m[1].slice(0, -1).trim());
 
 // "in Lowmoor, Northshire". Keeps the part people would say, and never more than three parts.
 const parts = raw => String(raw || '').replace(/\([^)]*\)|\[[^\]]*\]/g, '').split(',').map(x => x.trim()).filter(x => x && !/^(unknown|n\/?a|-+|\?+|not known)$/i.test(x));
