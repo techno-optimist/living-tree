@@ -2,7 +2,7 @@
 import {cutUp, plainName, livingName} from '../import/privacy.js';
 import {flat, named} from '../import/same.js';
 import {indexOf, tie} from '../import/family.js';
-import {personId} from '../import/added.js';
+import {personId, hash} from '../import/added.js';
 
 // The sentences that are in one text and no longer in the other
 export function leftOut(before, after) { const cut = s => String(s || '').split(/\n+/).flatMap(cutUp).map(t => t.trim()).filter(Boolean), have = cut(after); return cut(before).filter(t => { const i = have.indexOf(t); if (i < 0) return true; have.splice(i, 1); return false; }); }
@@ -31,18 +31,23 @@ export function typed(story, now) {
 const KEYS = ['title', 'year', 'photo', 'photo2', 'caption', 'quote', 'quote2', 'text', 'after', 'source'], sure = s => !/^(about|before|after|between|from|until) /.test(s);
 // s: what the maker holds. t: the copy. to: Map from ids in the copy to ids here, also of those who are about to join. living: who counts as living here. apart: people of the copy who cannot be joined. title: the title of this tree
 // What cannot clash may come along: new pages of the book, new photos, and a portrait or a story for somebody who has none. Everything else stays in the copy, and is named, so nobody throws that file away.
-// Gives {book, gallery, portraits: {id: src}, stories: {id: words}, known: people only used to recognise names, any, stay: {stories, faces, dates: names; pages, photos, shy: numbers; first, title, film: true}}
+// alive: living there and not here, died: the other way round, out: taken out there, less: some of their words are not there. Nothing is changed by itself, but a relative may have put something right.
+// Gives {book, gallery, portraits: {id: src}, stories: {id: words}, known: people only used to recognise names, any, stay: {stories, faces, dates, alive, died, out, less: names; pages, photos, shy: numbers; first, title, film: true}}
 export function besides(s, t, to, living, {apart = [], title = ''} = {}) {
-  const M = new Map(s.people.map(p => [p.id, p])), T = new Map(t.people.map(p => [p.id, p])), stay = {stories: [], faces: [], dates: [], pages: 0, photos: 0, shy: 0, apart: apart.map(p => p.name)}, out = {book: [], gallery: [], portraits: {}, stories: {}, known: [], stay}, X = indexOf(s.people), Y = indexOf(t.people), name = i => plainName(T.get(i)?.name || '') || 'someone';
+  const M = new Map(s.people.map(p => [p.id, p])), T = new Map(t.people.map(p => [p.id, p])), stay = {stories: [], faces: [], dates: [], alive: [], died: [], out: [], less: [], pages: 0, photos: 0, shy: 0, apart: apart.map(p => p.name)}, out = {book: [], gallery: [], portraits: {}, stories: {}, known: [], stay}, X = indexOf(s.people), Y = indexOf(t.people), name = i => plainName(T.get(i)?.name || '') || 'someone';
   for (const [i, src] of Object.entries(t.photos?.portraits || {})) { const j = to.get(i), mine = s.portraits[j]; if (mine === src) continue; if (!j || mine || (M.has(j) && living.has(j))) stay.faces.push(name(i)); else out.portraits[j] = src; }
   for (const p of t.people) {
     const j = to.get(p.id), q = M.get(j); if (!q) continue; const mine = String(q.bio || '').trim(), theirs = String(p.bio || '').trim();
-    if (theirs && theirs !== mine) { const facts = !!q.x?.facts?.length || !!q.x?.note, words = mine || facts ? typed(theirs, q).bio : theirs; if (words && (living.has(j) || (mine && leftOut(words, mine).length))) stay.stories.push(name(p.id)); else if (words && !mine) out.stories[j] = words; }
+    const called = plainName(q.name) || 'someone'; if (p.living === true && !living.has(j)) stay.alive.push(called); if (p.living === false && living.has(j)) stay.died.push(called);
+    // lines that only come from the records are nobody's story, so they stand in nobody's way
+    const own = typed(mine, q).bio, facts = !!q.x?.facts?.length || !!q.x?.note, words = theirs && theirs !== mine ? mine || facts ? typed(theirs, q).bio : theirs : '', clash = words && (living.has(j) || (own && leftOut(words, mine).length));
+    if (clash) stay.stories.push(name(p.id)); else if (words && !own) out.stories[j] = [words, mine].filter(Boolean).join('\n\n'); else if (p.living !== true && !living.has(j) && leftOut(own, theirs).length) stay.less.push(called);
     // a date, a name or a link that is not the same here
     const say = v => plainName(v.name), other = named(p) && named(q) && (t.config?.shows || 'names') === 'names' && flat(say(p)) !== flat(say(q)) && flat(livingName(p, 'names')) !== flat(livingName(q, 'names')), more = ['birth', 'birthPlace', 'death', 'deathPlace', 'burial'].some(k => p[k] && p[k] !== q[k] && !(sure(String(q[k] || '')) && String(q[k] || '').endsWith(p[k])));
     const link = (a, b) => a.some(i => to.has(i) && M.has(to.get(i)) && !b.includes(to.get(i))); const vows = Y.mates(p.id).some(i => { const a = tie(Y, p.id, i), k = to.get(i); if (!M.has(k)) return false; const b = tie(X, j, k); return ['married', 'place', 'ended', 'wed'].some(f => a[f] !== undefined && a[f] !== '' && a[f] !== b[f] && !(f === 'place' && String(b.place || '').endsWith(a.place))); }); // a marriage
     if (other || more || vows || link(Y.up(p.id), X.up(j)) || link(Y.mates(p.id), X.mates(j))) stay.dates.push(name(p.id));
   }
+  const there = new Set(to.values()), off = t.config?.settled || {}; for (const q of s.people) if (!there.has(q.id) && off[hash(q.id)] === '') stay.out.push(plainName(q.name) || 'someone');
   const ids = new Map(), have = new Set([...s.gallery.map(g => g.id), ...M.keys()]);
   for (const g of t.photos?.gallery || []) {
     const tags = g.people || [], mine = s.gallery.find(m => m.src === g.src); if (mine) { ids.set(g.id, mine.id); if ((g.caption && g.caption !== mine.caption) || tags.some(i => to.has(i) && !mine.people.includes(to.get(i)))) stay.photos++; continue; }

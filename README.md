@@ -39,7 +39,7 @@ To change something later, open your own file and choose **Change this tree**. I
 
 Got a newer GEDCOM file? Open your own tree first, choose **Change this tree**, and bring the new file there. The page keeps your words, photos and book, and the people your family added. It tells you what it could not match. Nobody’s name is kept once you take them out, so if you took someone out and saved, the page shows you who is new and may be living, and you can take them out again.
 
-Did a relative change a copy and send it back? Bring that file the same way. People and notes they added can join yours, and so can new book pages, new photos, and a portrait or a story for someone who had none. Where the two copies say different things, yours stays, and the page tells you what is only in the other one.
+Did a relative change a copy and send it back? Bring that file the same way. People and notes they added can join yours, and so can new book pages, new photos, and a portrait or a story for someone who had none. Where the two copies say different things, yours stays, and the page tells you what is only in the other one. It also tells you when the copy counts someone as living, or when someone or some words were taken out of it.
 
 It needs a fairly new browser, such as Chrome, Edge, Firefox or Safari. A tree can hold up to 5,000 people. If your file has more, it keeps the ones closest to the heart.
 
