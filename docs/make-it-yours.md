@@ -22,7 +22,7 @@ A few ideas for pages: a recipe, a letter, how two people met, what was always s
 
 Keep each page short. About 100 words fit without scrolling. A blank line, or a new line, starts a new paragraph. A long letter is kept whole, and **Spread it over more pages** cuts it between paragraphs or sentences.
 
-The book is in your own words, so nothing is taken out of it. The last step tells you which pages have the full name of someone who may be living.
+The book is in your own words, so nothing is taken out of it. The last step tells you which pages have the full name of someone who may be living. If you chose first names only or no names at all, it looks for first names and nicknames too.
 
 With no pages there is no book, and no button for it.
 

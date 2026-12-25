@@ -82,6 +82,7 @@ Links to people who are not in the file are ignored.
 - When a file names two families for one child, the family that adopted the child comes first, then the birth parents, then step, foster and guardian homes. For someone who has died, the others are named in their story, as in `The records also name Rolf Eng as a step-parent.` For someone who may be living, nothing is said.
 - Nicknames, married names and other spellings go in the story as `Also recorded as …`. For living people they are left out, and only used to recognise the name.
 - Notes, stories beside an event or a marriage, military service, school, religion and cause of death go in only when you choose to use the notes. A note about a marriage goes in only when both people have died.
+- A stillbirth in the year of the person’s own birth means that this person was the baby. A stillbirth with no date may be a child they lost, so they count as living, and **Make your own** asks.
 
 ## photos
 
@@ -175,7 +176,7 @@ A site can add its own button to the last step of **Make your own**. Set this be
 globalThis.livingTreeHost = {label: 'Save to our site', save: async raw => { /* raw is a tree.json, with living people already protected */ }};
 ```
 
-`protect()` in `src/import/privacy.js` makes that file. Besides `raw` it tells what was done: `words` (ids whose story lost sentences about living people), `cut` (ids whose story was too long), `renamed` (`{old id: new id}`) and `titles` (which of `title`, `family` and `bookTitle` name someone living). `known` can hold more people than the tree, such as those who were left out. They are only used to recognise names and are never written.
+`protect()` in `src/import/privacy.js` makes that file. Besides `raw` it tells what was done: `words` (ids whose story lost sentences about living people), `cut` (ids whose story was too long), `tidy` (ids whose story had an address or a private number taken out), `renamed` (`{old id: new id}`) and `titles` (which of `title`, `family` and `bookTitle` name someone living), `gift` (true when the first words may name someone living) and `named` (true when the family’s own words may still name them). `known` can hold more people than the tree, such as those who were left out. They are only used to recognise names, and to leave out photos with someone living in them. They are never written.
 
 `raw.notes` holds the notes for the time capsule, when the family chose to keep them. Leave them out if your site shows trees to everyone.
 
