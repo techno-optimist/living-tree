@@ -168,6 +168,10 @@ Recordings of the film: `{"pier-0": ["data:audio/mp4;base64,...", 2.55]}`. The n
 
 Notes for the time capsule: `[{"id": "note-1", "from": "Willa", "text": "The kitchen smells of bread today.", "date": "24 December 2026"}]`. They are in the writers’ own words, so nothing is taken out of them. In a finished page they stand in `<script type="application/json" id="ui-added-people">`, beside the people whom visitors added, and `scripts/build.mjs` puts them there.
 
+`gone`, beside `notes`, is a list of hashes of the ids of notes that were left out or removed: `["1f0x9k2ab3c"]`. A browser that still holds such a note then does not put it back. It says nothing about the note or who wrote it. The page writes this itself.
+
+Added people and notes stay in the browser under `living-tree.added.v3.` and a hash of `config.id`. Pages of version 1.0.0 used `v2`. That one is still read, and never written.
+
 ## For websites that host the page
 
 A site can add its own button to the last step of **Make your own**. Set this before the step opens:
@@ -178,8 +182,8 @@ globalThis.livingTreeHost = {label: 'Save to our site', save: async raw => { /* 
 
 `protect()` in `src/import/privacy.js` makes that file. Besides `raw` it tells what was done: `words` (ids whose story lost sentences about living people), `cut` (ids whose story was too long), `tidy` (ids whose story had an address or a private number taken out), `renamed` (`{old id: new id}`) and `titles` (which of `title`, `family` and `bookTitle` name someone living), `gift` (true when the first words may name someone living) and `named` (true when the family’s own words may still name them). `known` can hold more people than the tree, such as those who were left out. They are only used to recognise names, and to leave out photos with someone living in them. They are never written.
 
-`raw.notes` holds the notes for the time capsule, when the family chose to keep them. Leave them out if your site shows trees to everyone.
+`raw.notes` holds the notes for the time capsule, when the family chose to keep them. Leave them out if your site shows trees to everyone. `raw.gone` lists the notes that were left out, as described under **notes**.
 
 If `save` throws, the page shows the error's `message`. Without `livingTreeHost`, nothing changes.
 
-People keep their `id` when a family uses **Change this tree**. When a family brings a newer GEDCOM file of the same family, the page looks for the same people by name, dates and close family (`src/import/same.js`). Those it is sure of keep their `id`. Everyone else gets one that was never used before. `scripts/import.mjs` starts a new tree each time, so do not match people by `id` across two files that it wrote.
+People keep their `id` when a family uses **Change this tree**. When a family brings a newer GEDCOM file of the same family, the page looks for the same people by name, dates and close family (`src/import/same.js`). Someone whose name was put right is still found by a full birthday, or by the same partner and the same child. Those it is sure of keep their `id`. Everyone else gets one that was never used before. `scripts/import.mjs` starts a new tree each time, so do not match people by `id` across two files that it wrote.
