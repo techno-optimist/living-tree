@@ -39,3 +39,10 @@ test('a file that is not a tree is refused in plain words', () => {
 test('the example family is exactly what its script makes', () => {
   const to = path.join(dir, 'sample.json'); assert.equal(run('make-sample.mjs', to).status, 0); assert.equal(fs.readFileSync(to, 'utf8'), fs.readFileSync(path.join(root, 'sample/tree.json'), 'utf8'));
 });
+test('importing a file says what was left out, and never takes a living name for the tree', () => {
+  const from = path.join(dir, 'a.ged'), to = path.join(dir, 'a.json'); fs.writeFileSync(from, '0 HEAD\n1 SOUR X\n2 _TREE Imogen Fenwick Family Tree\n1 GEDC\n0 @1@ INDI\n1 NAME Ruth /Fenwick/\n1 DEAT\n2 DATE 2012\n1 CENS\n1 NOTE Imogen sings. Ruth baked.\n1 FAMS @F@\n0 @2@ INDI\n1 NAME Imogen /Fenwick/\n1 FAMC @F@\n0 @3@ INDI\n1 NAME Bo /Moss/\n0 @F@ FAM\n1 WIFE @1@\n1 CHIL @2@\n0 TRLR\n');
+  const r = run('import.mjs', from, to, '--living', 'none', '--notes'), s = fs.readFileSync(to, 'utf8'); assert.equal(r.status, 0, r.stderr); assert.doesNotMatch(s, /Imogen/); assert.match(s, /Ruth baked/); assert.match(r.stdout, /not joined to the heart: Bo Moss/); assert.match(r.stdout, /name of someone who may be living/); assert.match(r.stdout, /taken out of the stories of: Ruth Fenwick/); assert.match(r.stdout, /census entries \(1\)/);
+});
+test('the build keeps plain added ids, and what became of them', () => {
+  const id = 'added-k3j9x2m4q812', {tree} = build({config: {settled: {ab1: id, cd2: 'tess-1990', ef3: 'gone'}}, people: [{id, name: 'Bo Moss', living: true}, {id: 'tess-1990', name: 'Tess Moss', living: true}]}); assert.equal(tree.people[0].id, id); assert.deepEqual(tree.config.settled, {ab1: id, cd2: tree.people[1].id, ef3: ''}); assert.doesNotMatch(JSON.stringify(tree), /1990/);
+});
