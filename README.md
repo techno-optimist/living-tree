@@ -35,7 +35,7 @@ You do not have to install anything, and you do not need an account.
 4. **Answer a few questions.** Who is at the heart of the tree? What should it show about people who are living? Is it a gift for someone?
 5. **Choose Save my tree.** You get one file. Open it, keep it, send it.
 
-To change something later, open your own file and choose **Change this tree**.
+To change something later, open your own file and choose **Change this tree**. It makes a new file. The old one stays as it is.
 
 Got a newer GEDCOM file? Open your own tree first, choose **Change this tree**, and bring the new file there. The page keeps your words, photos and book, and the people your family added. It tells you what it could not match.
 
@@ -45,9 +45,13 @@ It needs a fairly new browser, such as Chrome, Edge, Firefox or Safari. A tree c
 
 **Your file stays with you.** The page reads it on your device. There is no account, no server that takes your data, and nothing that watches you. You can switch the internet off first and it still works. If you open the example on a website, that website can see that you visited, as any website can. It cannot see your family.
 
-**Living people are protected.** For anyone who may still be living, the finished page has only a name and their place in the family. No dates, no places, no notes. You can choose first names only, or no names at all. When we are not sure if someone is living, we count them as living. These details are left out of the file, not hidden in it. The same goes for a page you build with the code in this project.
+**Living people are protected.** For anyone who may still be living, the finished page has only a name and their place in the family. No dates, no places, no notes about them. You can choose first names only, or no names at all. When we are not sure if someone is living, we count them as living. These details are left out of the file, not hidden in it. The same goes for a page you build with the code in this project.
 
-**Please look before you share.** A computer can be wrong, and it cannot know what a family would rather keep private. Check the list of living people, and read any notes and book pages that you put in. Your own words are not checked for you.
+**You decide about photos and your own words.** Say who is in each family photo. If someone living is in it, the photo stays out unless you choose to keep it. Sentences in a story that may speak of someone living are left out, and the page shows you which of your own. The first words, the book and the notes in the time capsule are never changed. The last step tells you when a page of the book has the full name of someone living.
+
+**Email addresses, street addresses, phone numbers and ID numbers** are taken out of stories and notes, for everyone, where we can find them. We cannot find them all.
+
+**Please look before you share.** A computer can be wrong, and it cannot know what a family would rather keep private. Check the list of living people. If your file says that someone has died but gives no date, the page asks you about them. Then open the finished tree and read it, with the notes and the book.
 
 **Think before you post your tree in public.** Anyone with the file can read everything in it. Giving it to family is one thing. Putting it on the open web is another, and it is hard to take back. Ask the people in it first. Names of parents and grandparents are sometimes used as answers to security questions.
 
@@ -55,12 +59,12 @@ If you build your tree with the code in this project, keep your family’s files
 
 ## Make it yours
 
-All of this is in **Make your own**, and you can skip any of it.
+All of this is in **Make your own**, and you can skip any of it. In a tree you saved, the same place is called **Change this tree**.
 
 - **First words.** Who it is for, one line about them, and a photo in a gold frame.
 - **Faces.** A portrait beside someone’s light.
-- **Family photos.** Say what each one shows and who is in it. They are made smaller, and the place and time hidden inside them are taken out.
-- **A book.** Write pages, with or without a photo. A page with no photo gets a drawn plate with the first letter of its title.
+- **Family photos.** Say what each one shows and who is in it, living people too. They are made smaller, and the place and time hidden inside them are taken out.
+- **A book.** Write pages, with or without a photo. A page with no photo gets a drawn plate with the first letter of its title. A long letter can be spread over more pages with one button.
 
 Two things need a text editor and a few commands, for now:
 

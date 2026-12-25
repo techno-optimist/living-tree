@@ -4,15 +4,15 @@ The first two need no code. The last two need [Node.js](https://nodejs.org), a c
 
 ## Photos
 
-In **Make your own**, go to **Make it yours**.
+In **Make your own**, go to **Make it yours**. In a tree you saved, **Make your own** is called **Change this tree**.
 
-- **First words** can have one photo. It opens the page, in a gold frame.
+- **First words** can have one photo. It opens the page, in a gold frame. It needs a few words with it, or it is left out.
 - **Faces** are portraits. One shows beside a person’s light and on their page. Portraits are for people who have died.
 - **Family photos** can show several people. Say who is in each one, and it appears on each of their pages. The film uses them too.
 
 Photos are put inside the page itself, so a page with many photos is a bigger file. Many email services stop at about 25 MB.
 
-Photos that show someone living are left out unless you say to keep them. Ask that person first.
+Say who is in each family photo, living people too. The page cannot see that by itself. A photo with someone living in it is left out unless you choose to keep it. Ask that person first.
 
 ## A book
 
@@ -20,13 +20,15 @@ Also in **Make it yours**. Give the book a name, then write pages. Each page has
 
 A few ideas for pages: a recipe, a letter, how two people met, what was always said at the table, the story nobody can agree about.
 
-Keep each page short. About 100 words fit without scrolling. A blank line, or a new line, starts a new paragraph.
+Keep each page short. About 100 words fit without scrolling. A blank line, or a new line, starts a new paragraph. A long letter is kept whole, and **Spread it over more pages** cuts it between paragraphs or sentences.
+
+The book is in your own words, so nothing is taken out of it. The last step tells you which pages have the full name of someone who may be living.
 
 With no pages there is no book, and no button for it.
 
 ## Getting ready for a film script or a voice
 
-In the last step of **Make your own**, choose **Save my work**. You get a file called `tree.json`. Make a folder called `my-family` inside this project and put the file there.
+In the last step, choose **Save my work**. You get a file called `tree.json`. Make a folder called `my-family` inside this project and put the file there.
 
 ## Your own film script
 
