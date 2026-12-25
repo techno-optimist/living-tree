@@ -38,5 +38,6 @@ try {
     }
     const count = () => ['#stage canvas', 'head style', '.ui', '.ui-panel.ui-on'].map(s => document.querySelectorAll(s).length).join(); await open(page); const first = await tab.evaluate(count); await open(from); const then = await tab.evaluate(count); if (first !== then) note('something was left over from before: ' + first + ' became ' + then);
   });
-} finally { await chrome.close(); fs.rmSync(kept, {recursive: true, force: true}); }
+} finally { await Promise.race([chrome.close(), nap(20000).then(() => chrome.process()?.kill('SIGKILL'))]).catch(() => {}); /* on a busy computer Chrome now and then forgets to stop */ fs.rmSync(kept, {recursive: true, force: true}); }
 if (wrong.length) stop('\n' + [...new Set(wrong)].join('\n'));
+process.exit(0);
