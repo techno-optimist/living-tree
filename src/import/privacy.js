@@ -74,6 +74,7 @@ export function nameFinder(people, living) {
 }
 // Sentences, one by one. "Mr. Moss" and "E. J. Moss" are not the end of one.
 const SMALL = s => s === s.toLowerCase(), pieces = s => s.split(SMALL(s) ? /(?<=[.!?])(\s+)/ : /(?<=[.!?])(?<!(?:^|[\s.("“])(?:\p{Lu}|Mr|Mrs|Ms|Dr|St|Rev|Jr|Sr|b|d|c|ca|abt|no)\.)(\s+)(?=[\p{Lu}\d"“(])/u), cutUp = s => pieces(s).filter((t, i) => !(i & 1));
+export {cutUp};
 // Too long for one page: it ends after a whole sentence, or after a whole word when there is none.
 export const LONGEST = 2e4;
 export function shorten(s, most = LONGEST) { if (s.length <= most) return s; const t = s.slice(0, most), last = cutUp(t).at(-1), at = t.length - last.length; if (at > most / 2) return t.slice(0, at).trimEnd(); const end = Math.max(...[...'。！？।؟۔'].map(c => t.lastIndexOf(c))); return end > most / 2 ? t.slice(0, end + 1) : (t.slice(0, most - 1).replace(/\s+\S{0,80}$/, '') + '…'); }

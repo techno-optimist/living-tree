@@ -1,11 +1,20 @@
 // What the maker is holding: the family, the choices, and every step back. Nothing here is written to disk or sent anywhere.
-import {findLiving, protect, livingName, plainName, storyKeeper, PLAIN_ID, YEARS} from '../import/privacy.js';
+import {findLiving, protect, livingName, plainName, storyKeeper, scrub, cutUp, PLAIN_ID, YEARS} from '../import/privacy.js';
 import {indexOf, joined, nearest, onlyThese, suggestHearts} from '../import/family.js';
 import {match, judge, keepIds, rename, renameIn, bring, extra} from '../import/same.js';
 import {hash, addedId, personId} from '../import/added.js';
 import {yearSpan} from '../import/dates.js';
 
 export const MOST = 5000; // more lights than this and most computers grow slow
+export const PAGE = 1600; // letters on one page of the book, before it is worth a second one
+// A long text in parts that fit a page. It breaks after a paragraph, else after a sentence, else between two words. Not a letter is lost
+export function splitPages(text, most = PAGE) {
+  const out = []; let t = String(text || '').trim(); while (t.length > most) { const a = t.slice(0, most), ok = i => i > most * .4, at = [a.lastIndexOf('\n\n'), a.lastIndexOf('\n'), a.length - cutUp(a).at(-1).length, Math.max(...[...'。！？।؟۔'].map(c => a.lastIndexOf(c))) + 1, a.lastIndexOf(' ')].find(ok) || (t.charCodeAt(most) >> 10 === 55 ? most - 1 : most); out.push(t.slice(0, at).trimEnd()); t = t.slice(at).trimStart(); }
+  return [...out, t];
+}
+// The sentences that are in one text and no longer in the other
+export function leftOut(before, after) { const cut = s => String(s || '').split(/\n+/).flatMap(cutUp).map(t => t.trim()).filter(Boolean), have = cut(after); return cut(before).filter(t => { const i = have.indexOf(t); if (i < 0) return true; have.splice(i, 1); return false; }); }
+const filled = f => !!f && Object.values(f.d).some(p => ['name', 'birth', 'birthPlace', 'death', 'deathPlace'].some(k => String(p[k] || '').trim()));
 // out: people taken out by hand. known: how others stood beside them. Both are only used to recognise names, and are never written.
 // capsule: notes for the time capsule. settled: what became of people whom visitors added (see docs/data-format.md). report: what came along from the tree before
 const fresh = () => ({base: null, people: [], heart: [], scope: 'joined', mode: 'names', over: {}, notes: false, noNote: {}, keepPhotos: false, title: null, family: null, to: '', line: '', dedPhoto: '', bookTitle: '', portraits: {}, gallery: [], book: [], n: 1, out: [], known: [], capsule: [], noCapsule: false, settled: {}, own: false, had: {}, was: null, report: null});
@@ -49,7 +58,9 @@ export function createWork() {
   let s = fresh(), past = [], lastKey = '', lastAt = 0, dirty = false; const memo = {};
   const keep = (name, deps, make) => { const m = memo[name]; if (m && m.deps.length === deps.length && m.deps.every((d, i) => d === deps[i])) return m.value; const value = make(); memo[name] = {deps, value}; return value; };
   const work = {
-    changed: () => {}, get s() { return s; }, get dirty() { return dirty; }, saved() { dirty = false; }, get canUndo() { return past.at(-1)?.label || ''; },
+    changed: () => {}, get s() { return s; }, get dirty() { return dirty; }, saved() { dirty = false; if (work.form?.planted) work.form = null; },
+    // what stands in the first form: {d: the boxes, planted: true once they became a tree}. It is kept here, so Back, Close and Undo lose no names
+    form: null, get typing() { return filled(work.form) && !(work.form.planted && s.base); }, get unsaved() { return dirty || work.typing; }, get canUndo() { return past.at(-1)?.label || ''; },
     // key: typing in one box counts as one step
     set(patch, label, {key = '', quiet = false} = {}) { const now = Date.now(); if (!key || key !== lastKey || now - lastAt > 5000) { past.push({s, label}); if (past.length > 80) past.shift(); } lastKey = key; lastAt = now; s = {...s, ...patch}; dirty = true; changed(quiet); },
     undo() { const p = past.pop(); if (!p) return ''; s = p.s; lastKey = ''; dirty = true; changed(false); return p.label; },
@@ -61,6 +72,20 @@ export function createWork() {
     get alive() { return keep('alive', [work.shown, work.living], () => [...work.shown].filter(i => work.living.has(i)).length); },
     get others() { return keep('others', [s.out, s.known], () => [...s.out, ...s.known]); },
     get keeper() { return keep('keeper', [s.people, work.living, work.others], () => storyKeeper(s.people, work.living, {known: work.others})); }, // what may be told of somebody's notes
+    // Which sentences of somebody's story will not be in the finished tree: typed by hand, and from the notes in the file
+    lost(id) { const p = work.person(id), out = t => t ? leftOut(scrub(t), work.keeper.tell(id, t)) : []; return !p || work.living.has(id) ? {typed: [], note: []} : {typed: out(p.bio), note: s.notes && !s.noNote[id] ? out(p.x?.note) : []}; },
+    // Counted as having died because of a grave or a bare mark in the file, with no date. Without that mark they would count as living, so the family is asked
+    get unproven() {
+      return keep('unproven', [work.shown, work.living, s.people, s.over, s.base], () => {
+        if (!s.base || s.base.kind === 'typed') return []; const some = new Set(s.people.filter(p => work.shown.has(p.id) && !work.living.has(p.id) && !Object.hasOwn(s.over, p.id) && (s.base.kind === 'gedcom' ? !byHand(p) : p.living !== false) && !p.x?.still && !yearSpan(p.death)).map(p => p.id)); if (!some.size) return [];
+        const alive = findLiving(s.people.map(p => some.has(p.id) ? {...p, death: '', burial: '', loved: false, x: {...p.x, dead: false}} : p), {over: s.over, trust: s.base.trust}); return s.people.filter(p => some.has(p.id) && alive.has(p.id));
+      });
+    },
+    // A long page of the book becomes as many pages as it needs. What stands under the words goes to the last one
+    spread(key) {
+      const k = s.book.findIndex(b => b.key === key), {after, source, capsule, ...first} = s.book[k] || {}, parts = splitPages(first.text); if (k < 0 || parts.length < 2) return; const end = {...(after && {after}), ...(source && {source}), ...(capsule && {capsule})};
+      const pages = parts.map((text, i) => ({...(i ? {key: 'k' + Math.random().toString(36).slice(2, 9), title: '', photo: ''} : first), text, ...(i === parts.length - 1 && end)})); work.set({book: [...s.book.slice(0, k), ...pages, ...s.book.slice(k + 1)]}, 'spreading a page');
+    },
     person: id => work.x.by.get(id), nameOf: id => { const p = work.person(id); return !p ? '' : p.name; },
     get auto() { // a title and a family name to start from. Never the last name of a living person when names are being kept back.
       const same = s.was && s.was.heart.length === s.heart.length && s.heart.every(i => s.was.heart.includes(i)) && (s.mode === 'names' || !s.heart.some(i => work.living.has(i))), last = id => { const p = work.person(id); if (!p || p.name === 'Unknown' || (work.living.has(id) && s.mode !== 'names')) return ''; if (p.x?.surname) return p.x.surname; const w = plainName(p.name).replace(/[,\s]+(jr|sr|i{2,3}|iv)\.?$/i, '').split(' '); return w.length > 1 ? (p.familyFirst ? w[0] : w.at(-1)) : ''; };
@@ -72,6 +97,7 @@ export function createWork() {
     // A new family. A newer file of the same family (same) keeps what was already made: the words, the photos, the notes and whoever was added by hand.
     // Nothing goes from one family to another. When it is not clear, only same: true brings it along, and the page asks first.
     begin(base, label = 'opening a file', extra = {}, {same = s.base && base.kind === 'gedcom' ? work.judge(base).sure === 'same' : false} = {}) {
+      if (base.kind !== 'typed') work.form = null; // a second family never starts with the names of the first
       const c = base.config || {}, old = s, settled = {...c.settled}, ids = new Map(); for (const p of base.people) if (/^added-/.test(p.id) && !PLAIN_ID.test(p.id)) { ids.set(p.id, addedId()); settled[hash(p.id)] = ids.get(p.id); } // older pages made these from names
       for (const [k, v] of Object.entries(settled)) if (ids.has(v)) settled[k] = ids.get(v); for (const i of base.gone || []) if (/^added-/.test(i)) settled[hash(i)] = '';
       const at = i => ids.get(i) || i; if (ids.size) base = {...base, people: rename(base.people, ids), story: renameIn(base.story, ids), journeys: renameIn(base.journeys, ids), photos: {portraits: Object.fromEntries(Object.entries(base.photos?.portraits || {}).map(([i, v]) => [at(i), v])), gallery: (base.photos?.gallery || []).map(g => ({...g, people: g.people.map(at)}))}};

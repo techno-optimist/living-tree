@@ -10,6 +10,7 @@ import * as store from './ui/store.js';
 
 const STEPS = [['Your family', bring], ['The heart', heart], ['The living', living], ['Make it yours', yours], ['Save it', save]];
 let open = null, held = null; // work is held while the page is open, so closing the maker by mistake loses nothing
+const guard = e => { if (held?.unsaved) { e.preventDefault(); e.returnValue = ''; } }; // the browser asks before the page goes, also after Close for now
 
 // The family already in this page, when it is a real one and not the example
 function ownTree() {
@@ -21,7 +22,7 @@ export function openMaker(app = {}) {
   if (open) return open.focus(); const calm = !!app.bus?.state.reduced || matchMedia('(prefers-reduced-motion: reduce)').matches, from = document.activeElement, own = ownTree();
   if (!document.getElementById('mk-style')) document.head.append(h('style', {id: 'mk-style'}, CSS));
   const work = held ||= createWork(), page = h('div', {class: 'mk-page'}), canvas = h('canvas', {'aria-hidden': 'true'}), count = h('div', {class: 'mk-count', 'aria-live': 'polite'}), foot = h('footer', {class: 'mk-foot'}), nav = h('ol', {class: 'mk-steps'}), toastBox = h('div', {role: 'status'}), undo = btn('Undo', () => { const l = work.undo(); if (l) ctx.toast('Undone: ' + l + '.'); }, {icon: 'undo', class: 'mk-undo'});
-  const mid = h('div', {class: 'mk-mid'}, page, h('div', {class: 'mk-side'}, canvas, count)), root = h('div', {class: 'mk', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Make your family’s tree', tabindex: '-1'}, h('header', {class: 'mk-top'}, h('h1', null, 'Make a tree'), h('nav', {'aria-label': 'Steps', style: 'display:contents'}, nav), undo, btn('Close', close, {icon: 'close'})), mid, foot, toastBox);
+  const mid = h('div', {class: 'mk-mid'}, page, h('div', {class: 'mk-side'}, canvas, count)), root = h('div', {class: 'mk', role: 'dialog', 'aria-modal': 'true', 'aria-label': own ? 'Change this tree' : 'Make your family’s tree', tabindex: '-1'}, h('header', {class: 'mk-top'}, h('h1', null, own ? 'Change this tree' : 'Make a tree'), h('nav', {'aria-label': 'Steps', style: 'display:contents'}, nav), undo, btn('Close', close, {icon: 'close'})), mid, foot, toastBox);
   const others = [...document.body.children].filter(e => e.tagName !== 'SCRIPT' && !e.inert); others.forEach(e => { e.inert = true; }); document.body.append(root); app.engine?.pause?.();
   const sapling = createSapling(canvas, calm); let timer = 0;
 
@@ -58,9 +59,9 @@ export function openMaker(app = {}) {
     if (key && !page.contains(document.activeElement)) { const e = [...page.querySelectorAll('button,input,textarea')].find(e => (e.type === 'radio' || e.type === 'checkbox' ? e.parentElement.textContent : e.getAttribute('aria-label') || e.textContent || e.value) === key && !e.disabled) || page.querySelector('input:checked'); (e || page.querySelector('h2'))?.focus({preventScroll: true}); }
   }
   work.changed = quiet => quiet ? side() : draw(false);
-  function leave() { open = null; clearTimeout(timer); sapling.stop(); removeEventListener('beforeunload', guard); root.remove(); others.forEach(e => { e.inert = false; }); if (app.bus?.state.mode !== 'journeys') app.engine?.resume?.(); if (location.hash === '#make') try { history.replaceState(null, '', location.pathname + location.search); } catch { /* fine */ } if (from?.isConnected) from.focus({preventScroll: true}); }
-  function close() { if (!work.dirty) return leave(); const shut = box(root, 'Close without saving?', [h('p', null, 'Your work is kept while this page stays open. It is gone if you close the page or the browser.'), h('div', {class: 'mk-acts'}, btn('Keep working', () => shut(), {gold: true}), btn('Close for now', leave, {line: true}))]); }
-  const guard = e => { if (work.dirty) { e.preventDefault(); e.returnValue = ''; } }; addEventListener('beforeunload', guard);
+  function leave() { open = null; clearTimeout(timer); sapling.stop(); if (!work.unsaved) removeEventListener('beforeunload', guard); root.remove(); others.forEach(e => { e.inert = false; }); if (app.bus?.state.mode !== 'journeys') app.engine?.resume?.(); if (location.hash === '#make') try { history.replaceState(null, '', location.pathname + location.search); } catch { /* fine */ } if (from?.isConnected) from.focus({preventScroll: true}); }
+  function close() { if (!work.unsaved) return leave(); const shut = box(root, 'Close without saving?', [h('p', null, 'Your work is kept while this page stays open. It is gone if you close the page or the browser.'), h('div', {class: 'mk-acts'}, btn('Keep working', () => shut(), {gold: true}), btn('Close for now', leave, {line: true}))]); }
+  addEventListener('beforeunload', guard);
   root.addEventListener('keydown', e => { const typing = /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && !/radio|checkbox|range/.test(e.target.type); if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); undo.click(); } else if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); close(); } e.stopPropagation(); });
   // a file can be dropped anywhere
   const over = v => root.classList.toggle('mk-over', v); let depth = 0;
