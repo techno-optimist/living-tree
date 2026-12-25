@@ -34,7 +34,7 @@ Only `people` is needed. Everything else may be left out, and then its button is
 | `id` | Any short text that is only for this tree. It keeps what visitors add to two trees apart |
 | `now` | The year to treat as today. Leave it out to use the real one |
 | `sample` | `true` only for the example family |
-| `settled` | What became of people whom visitors added: `{"<hash of the added id>": "<id in this file>"}`. The text is empty when that person was taken out. It also holds the old ids of people who got a new one, and of people who were taken out in **Change this tree**. There are no names in it. The page writes this itself, so that nobody shows up twice or comes back |
+| `settled` | What became of people whom visitors added: `{"<hash of the added id>": "<id in this file>"}`. The text is empty when that person was taken out. It also holds the old ids of people who got a new one, and of people who were taken out, or left out with a step, foster or guardian link, in **Change this tree**. There are no names in it. The page writes this itself, so that nobody shows up twice or comes back |
 
 ## people
 
