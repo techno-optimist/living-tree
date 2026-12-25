@@ -15,7 +15,8 @@ Only `people` is needed. Everything else may be left out, and then its button is
   "book": [],
   "story": {},
   "journeys": {},
-  "voice": {}
+  "voice": {},
+  "notes": []
 }
 ```
 
@@ -33,7 +34,7 @@ Only `people` is needed. Everything else may be left out, and then its button is
 | `id` | Any short text that is only for this tree. It keeps what visitors add to two trees apart |
 | `now` | The year to treat as today. Leave it out to use the real one |
 | `sample` | `true` only for the example family |
-| `settled` | What became of people whom visitors added: `{"<hash of the added id>": "<id in this file>"}`. The text is empty when that person was taken out. The page writes this itself |
+| `settled` | What became of people whom visitors added: `{"<hash of the added id>": "<id in this file>"}`. The text is empty when that person was taken out. It also holds the old ids of people who got a new one, and of people who were taken out in **Change this tree**. There are no names in it. The page writes this itself, so that nobody shows up twice or comes back |
 
 ## people
 
@@ -162,6 +163,10 @@ Leave it out, and journeys are worked out from birthplaces when there are enough
 
 Recordings of the film: `{"pier-0": ["data:audio/mp4;base64,...", 2.55]}`. The name is the chapter id, a dash, and the number of the line, counting from 0. A quote is `pier-q`. The number is the length in seconds. `node scripts/film.mjs voice` fills this in, as [make-it-yours.md](make-it-yours.md) shows.
 
+## notes
+
+Notes for the time capsule: `[{"id": "note-1", "from": "Willa", "text": "The kitchen smells of bread today.", "date": "24 December 2026"}]`. They are in the writers’ own words, so nothing is taken out of them. In a finished page they stand in `<script type="application/json" id="ui-added-people">`, beside the people whom visitors added, and `scripts/build.mjs` puts them there.
+
 ## For websites that host the page
 
 A site can add its own button to the last step of **Make your own**. Set this before the step opens:
@@ -172,6 +177,8 @@ globalThis.livingTreeHost = {label: 'Save to our site', save: async raw => { /* 
 
 `protect()` in `src/import/privacy.js` makes that file. Besides `raw` it tells what was done: `words` (ids whose story lost sentences about living people), `cut` (ids whose story was too long), `renamed` (`{old id: new id}`) and `titles` (which of `title`, `family` and `bookTitle` name someone living). `known` can hold more people than the tree, such as those who were left out. They are only used to recognise names and are never written.
 
+`raw.notes` holds the notes for the time capsule, when the family chose to keep them. Leave them out if your site shows trees to everyone.
+
 If `save` throws, the page shows the error's `message`. Without `livingTreeHost`, nothing changes.
 
-People keep their `id` when a family uses **Change this tree**. A new GEDCOM file numbers everyone again, so do not match people by `id` across two different files.
+People keep their `id` when a family uses **Change this tree**. When a family brings a newer GEDCOM file of the same family, the page looks for the same people by name, dates and close family (`src/import/same.js`). Those it is sure of keep their `id`. Everyone else gets one that was never used before. `scripts/import.mjs` starts a new tree each time, so do not match people by `id` across two files that it wrote.

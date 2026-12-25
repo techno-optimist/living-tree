@@ -35,7 +35,9 @@ You do not have to install anything, and you do not need an account.
 4. **Answer a few questions.** Who is at the heart of the tree? What should it show about people who are living? Is it a gift for someone?
 5. **Choose Save my tree.** You get one file. Open it, keep it, send it.
 
-To change something later, open your own file, choose **Make your own**, and then **Change this tree**.
+To change something later, open your own file and choose **Change this tree**.
+
+Got a newer GEDCOM file? Open your own tree first, choose **Change this tree**, and bring the new file there. The page keeps your words, photos and book, and the people your family added. It tells you what it could not match.
 
 It needs a fairly new browser, such as Chrome, Edge, Firefox or Safari. A tree can hold up to 5,000 people. If your file has more, it keeps the ones closest to the heart.
 
@@ -72,6 +74,8 @@ Two things need a text editor and a few commands, for now:
 - The words are in English. Names can be in any script.
 - GEDCOM files do not hold your photos, so you add those yourself.
 - People and notes that visitors add stay in their own browser until they choose **Save a copy for the family**. That copy is a new file. It does not change yours.
+- Did relatives send copies back? Open your own tree, choose **Change this tree**, and bring their copies one at a time. The people and notes they added join yours.
+- Notes in the time capsule come along when you change your tree. On the last step you can leave them out.
 - A note in the time capsule is not locked. The page asks people to wait, and anyone can open it early.
 - Large trees need more from a computer. If yours is slow, try a newer one or a smaller branch of the family.
 
