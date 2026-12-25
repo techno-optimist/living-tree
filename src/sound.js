@@ -2,6 +2,7 @@
 // and the family's own recorded voices, if they added any. It is all inside this one page, so it works with no internet.
 import { NOTES, TUNING } from './notes/index.js';
 import { TREE } from './tree.js';
+import { createHum } from './silent.js';
 import { MOODS, buildDesk, buildScore, prepareNote } from './score.js';
 const VOICE = TREE.voice || {};
 
@@ -17,7 +18,7 @@ const decode = async (data, rate) => { const OC = globalThis.OfflineAudioContext
 
 export function createSound() {
   let ctx = null, on = false, mood = 'roots', turn = 0, timer = 0, lastChime = 0, bus = null, score = null, voice = null, line = 0, ready = false, waiting = null;
-  const LEVEL = .9, AHEAD = 2, now = () => ctx.currentTime, notes = new Map();
+  const LEVEL = .9, AHEAD = 2, now = () => ctx.currentTime, notes = new Map(), hum = createHum();
   const ramp = (p, v, tau, at = now()) => { p.cancelScheduledValues(at); p.setTargetAtTime(v, at, tau); };
   const spoken = shelf(5, async k => decode(bytes(VOICE[k][0]), small() ? 24000 : 44100));
   // the notes are opened one at a time while the first screen waits
@@ -30,16 +31,16 @@ export function createSound() {
     catch { ctx?.close?.(); ctx = null; return false; } // the tree works without sound
     document.addEventListener('visibilitychange', wake);
     // after a phone call some phones leave the sound asleep until the next touch
-    document.addEventListener('pointerup', () => { if (on && !document.hidden && ctx.state !== 'running') ctx.resume()?.catch?.(() => {}); });
+    document.addEventListener('pointerup', () => { if (!on || document.hidden) return; hum(true); if (ctx.state !== 'running') ctx.resume()?.catch?.(() => {}); });
     return true;
   }
   // the one place that decides if sound runs: it fades in, or fades out and then sleeps. Asleep, the music's own clock stands still.
   function wake() {
     const mine = ++turn; if (!ctx) return;
-    if (on && !document.hidden) { ctx.resume()?.catch?.(() => {}); ramp(bus.master.gain, LEVEL, .6); clearInterval(timer); timer = setInterval(tick, 250); tick(); }
-    else { clearInterval(timer); ramp(bus.master.gain, 0, document.hidden ? .05 : .2); setTimeout(() => { if (mine === turn) ctx.suspend()?.catch?.(() => {}); }, document.hidden ? 350 : 1300); }
+    if (on && !document.hidden) { hum(true); ctx.resume()?.catch?.(() => {}); ramp(bus.master.gain, LEVEL, .6); clearInterval(timer); timer = setInterval(tick, 250); tick(); }
+    else { clearInterval(timer); if (document.hidden) hum(false); ramp(bus.master.gain, 0, document.hidden ? .05 : .2); setTimeout(() => { if (mine !== turn) return; hum(false); ctx.suspend()?.catch?.(() => {}); }, document.hidden ? 350 : 1300); }
   }
-  function tick() { if (on && ready && ctx?.state === 'running') score.advance(now() + AHEAD, now()); }
+  function tick() { if (!on || ctx?.state !== 'running') return; hum(!document.hidden); if (ready) score.advance(now() + AHEAD, now()); }
 
   // ---- the narrator
   function quietVoice() { line++; if (!voice) return; const v = voice; voice = null; ramp(v.g.gain, 0, .06); try { v.s?.stop(now() + .4); } catch { /* already over */ } ramp(bus.dip.gain, 1, 1.1); }
