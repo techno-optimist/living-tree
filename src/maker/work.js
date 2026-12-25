@@ -1,5 +1,5 @@
 // What the maker is holding: the family, the choices, and every step back. Nothing here is written to disk or sent anywhere.
-import {findLiving, protect, livingName, plainName, storyKeeper, cutUp, PLAIN_ID, YEARS} from '../import/privacy.js';
+import {findLiving, protect, livingName, plainName, storyKeeper, cutUp, viaIn, PLAIN_ID, YEARS} from '../import/privacy.js';
 import {indexOf, joined, nearest, onlyThese, suggestHearts, tie, bondOf} from '../import/family.js';
 import {match, judge, keepIds, rename, renameIn, bring, extra, flat, named} from '../import/same.js';
 import {hash, addedId, personId, takenOut} from '../import/added.js';
@@ -138,6 +138,14 @@ export function createWork() {
       const t = work.tie(a, b), old = t.married || t.place ? {married: t.married, place: t.place} : t.was || {}, day = married ?? old.married, now = /wed|ended/.test(how) ? {...(day && {married: day}), ...(old.place && {place: old.place}), ...(how === 'ended' && {ended: true}), wed: true} : {...(how === 'not' && {wed: false}), ...((old.married || old.place) && {was: old})};
       const put = (p, id) => ({...p, spouses: [...p.spouses.filter(s => s.id !== id), {id, ...now}]}), at = (p, id) => { const i = p.spouses.findIndex(s => s.id === id), q = put(p, id); if (i >= 0) q.spouses.splice(i, 0, q.spouses.pop()); return q; }; // everyone keeps their place in the row
       work.set({people: s.people.map(p => p.id === a ? at(p, b) : p.id === b ? at(p, a) : p)}, 'a marriage', {quiet: true, key: married === undefined ? '' : 'wed' + a + b});
+    },
+    // Step, foster and guardian homes that the tree will not name, because the child or the parent may be living: [{id, via: {parent: kind}}]. Only the maker says it
+    get homes() { return keep('homes', [s.people, work.shown, work.living], () => s.people.filter(p => p.via && work.shown.has(p.id)).map(p => ({id: p.id, ...viaIn(p, i => work.shown.has(i) && (work.living.has(p.id) || work.living.has(i)))})).filter(p => p.via)); },
+    homeOf: (p, say = work.nameOf) => Object.entries({step: 'stepchild', foster: 'foster child', guardian: 'child in the care'}).map(([k, w]) => [w, Object.keys(p.via).filter(i => p.via[i] === k).map(say)]).filter(e => e[1].length).map(([w, l]) => w + ' of ' + l.join(' and ')).join(', '),
+    // Takes those links out. Gives the names of the people who are not in the tree any more because of it
+    leaveHome(id) {
+      const h = work.homes.find(p => p.id === id), was = [...work.shown]; if (!h) return []; const known = work.remember(id, ...Object.keys(h.via));
+      work.set({people: s.people.map(p => p.id === id ? {...p, parents: p.parents.filter(i => !h.via[i]), via: Object.fromEntries(Object.entries(p.via).filter(([i]) => !h.via[i]))} : p), known}, 'taking out a link'); return was.filter(i => !work.shown.has(i)).map(work.nameOf);
     },
     freshId: () => { let id; do id = personId('new-'); while (work.person(id)); return id; },
     remember: (...ids) => [...s.known, ...ids.map(work.person).filter(Boolean)], // how they stood together before a link is taken out, so names are still recognised in the notes

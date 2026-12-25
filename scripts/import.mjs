@@ -42,6 +42,8 @@ if (made.words.length) console.log('Sentences about people who may be living wer
 if (made.tidy.length) console.log('Something that looked like an address, a phone number or another private number was taken out of the stories of: ' + some(made.tidy.map(i => by.get(i))) + '.');
 if (made.cut.length) console.log('These stories were too long, so only the first part is in the tree: ' + some(made.cut.map(i => by.get(i))) + '.');
 if (made.film === 'all') console.log('The film words and recordings in your file are not in this new one, so keep the old file too.');
+const tag = i => work.nameOf(i) + ' (' + (made.renamed[i] || i) + ')', homes = work.homes.map(p => tag(p.id) + ', ' + work.homeOf(p, tag));
+if (homes.length) console.log('Your file says how these people came to a home. Someone there may be living, so the tree does not tell it. It speaks of a son, daughter, brother or sister: ' + homes.slice(0, 12).join('; ') + (homes.length > 12 ? '; and ' + (homes.length - 12) + ' more' : '') + '. If you do not want that, take that home out of their "parents" in ' + to + '.');
 for (const p of t.problems) console.log('Note: ' + p.text + ' (' + p.count + ')');
 if (t.unused?.length) console.log('Not used, because the tree has no place for it: ' + t.unused.map(u => u.text.toLowerCase() + ' (' + u.count + ')').join(', ') + '.');
 console.log('Next: node scripts/build.mjs "' + to + '" "' + path.join(path.dirname(to), 'our-tree.html') + '"');

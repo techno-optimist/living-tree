@@ -32,6 +32,15 @@ test('another copy that says more about a marriage is named', () => {
   const w = four(), raw = saved(w), sis = change(raw), mine = change(raw); assert.deepEqual(mine.look(readTree(saved(sis))).brings.stay.dates, []); sis.wed('new-4', 'new-5', 'wed', '1931'); assert.deepEqual(mine.look(readTree(saved(sis))).brings.stay.dates, ['Sid Marlow', 'Nell Ash']); assert.deepEqual(sis.look(readTree(raw)).brings.stay.dates, []);
 });
 
+const HOMES = [who('1', 'Hugh /Lane/', 'M', '1940', '2015'), who('2', 'Eva /Cole/', 'F', '1942', '2019'), who('3', 'Bea /Lane/', 'F', '1968'), who('4', 'Ike /Moss/', 'M', '1970', '', '\n1 FAMC @F@\n2 PEDI foster'), who('5', 'Vic /Orr/', 'F', '1966', '', '\n1 FAMC @F@\n2 PEDI step'), who('6', 'Ned /Ames/', 'M', '1969', '', '\n1 FAMC @F@\n2 PEDI adopted'), who('7', 'Una /Bell/', 'F', '1964', '2001', '\n1 FAMC @F@\n2 PEDI foster'), who('8', 'Kit /Moss/', 'F', '2001', '', '\n1 FAMC @G@'), '0 @F@ FAM\n1 HUSB @1@\n1 WIFE @2@\n1 CHIL @3@\n1 CHIL @4@\n1 CHIL @5@\n1 CHIL @6@\n1 CHIL @7@', '0 @G@ FAM\n1 HUSB @4@\n1 CHIL @8@'];
+test('the family is shown the homes that the tree does not name, and adoption is never among them', async () => {
+  const w = createWork(); w.begin(await ged(...HOMES)); assert.deepEqual(w.homes.map(p => w.nameOf(p.id) + ': ' + w.homeOf(p)), ['Ike Moss: foster child of Hugh Lane and Eva Cole', 'Vic Orr: stepchild of Hugh Lane and Eva Cole']); // Una has died, so her card says it. Bea and Ned need no word
+  const text = JSON.stringify(saved(w).people.filter(p => p.living)); assert.doesNotMatch(text, /foster|step|adopt|via/); const ike = w.homes[0].id; assert.deepEqual(w.leaveHome(ike).sort(), ['Ike Moss', 'Kit Moss']); assert.equal(of(saved(w), 'Ike Moss'), undefined); assert.deepEqual(w.homes.map(p => w.nameOf(p.id)), ['Vic Orr']); assert.deepEqual(w.leaveHome(ike), []);
+  w.undo(); assert.equal(of(saved(w), 'Ike Moss').parents.length, 2); assert.equal(change(saved(w)).homes.length, 0); // the saved file does not know it any more
+});
+test('only the link to that home goes, and the other parent stays', () => {
+  const w = change({people: [{id: 'p1', name: 'Rolf Eng', sex: 'M', death: '2015'}, {id: 'p2', name: 'Ada Holm', sex: 'F', death: '2019'}, {id: 'p3', name: 'Bo Holm', sex: 'M', living: true, parents: ['p1', 'p2'], via: {p1: 'step', p2: 'adopted'}}]}); assert.deepEqual(w.homes.map(p => w.homeOf(p)), ['stepchild of Rolf Eng']); assert.deepEqual(w.leaveHome('p3'), []); assert.deepEqual(of(saved(w), 'Bo Holm').parents, ['p2']);
+});
 test('notes for the time capsule that name someone living are not promised to be clean', () => {
   const w = four(); w.set({mode: 'living', capsule: [{id: 'note-a', from: 'Eve', text: 'Eve Marlow was here.', date: ''}]}, 'x'); assert.equal(w.compose().named, true); w.set({capsule: [{id: 'note-a', from: 'Me', text: 'The bread is warm.', date: ''}]}, 'x'); assert.equal(w.compose().named, false);
 });

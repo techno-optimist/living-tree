@@ -29,7 +29,7 @@ The page opens with an example family. Everyone in it is made up.
 
 You do not have to install anything, and you do not need an account.
 
-1. **Get your family file.** Family history programs and websites can save your tree as a GEDCOM file. Its name ends in `.ged`. The page shows you how for the best known ones. No file? You can start by typing a few names.
+1. **Get your family file.** Family history programs and websites can save your tree as a GEDCOM file. Its name ends in `.ged`. The page shows you how for the best known ones. No file? You can start by typing a few names. For couples who have died, you can say whether they married.
 2. **[Download the page](../../releases/latest/download/living-tree.html)** on a computer. It is one file. Open it, and choose **Make your own**.
 3. **Drop your file on it.** It is read right there, on your own device.
 4. **Answer a few questions.** Who is at the heart of the tree? What should it show about people who are living? Is it a gift for someone?
@@ -47,7 +47,7 @@ It needs a fairly new browser, such as Chrome, Edge, Firefox or Safari. A tree c
 
 **Your file stays with you.** The page reads it on your device. There is no account, no server that takes your data, and nothing that watches you. You can switch the internet off first and it still works. If you open the example on a website, that website can see that you visited, as any website can. It cannot see your family.
 
-**Living people are protected.** For anyone who may still be living, the finished page has only a name and their place in the family. No dates, no places, no notes about them. You can choose first names only, or no names at all. When we are not sure if someone is living, we count them as living. These details are left out of the file, not hidden in it. The same goes for a page you build with the code in this project.
+**Living people are protected.** For anyone who may still be living, the finished page has only a name and their place in the family. No dates, no places, no notes about them. You can choose first names only, or no names at all. When we are not sure if someone is living, we count them as living. If your file says that someone came to a stepfather, a foster family or a guardian, and one of them may be living, the finished page does not say so. It only says son or daughter. The page shows you who, and you can leave that link out. These details are left out of the file, not hidden in it. The same goes for a page you build with the code in this project.
 
 **You decide about photos and your own words.** Say who is in each family photo. If someone living is in it, the photo stays out unless you choose to keep it. Sentences in a story that may speak of someone living are left out, and the page shows you which of your own. The first words, the book and the notes in the time capsule are never changed. The last step tells you when a page of the book has the full name of someone living. If you chose first names only, or no names at all, it also looks for first names and nicknames, and takes them out from under photos when they say too much. It cannot be sure about a name that is also a plain word, or that someone who has died had too.
 
