@@ -81,7 +81,7 @@ position:absolute;inset:0;pointer-events:none!important;color:var(--text);font:1
 .ui-spark{--tone:255,190,105;flex:none;align-self:center;width:84px;height:84px;margin:-6px -4px;border-radius:50%;background:radial-gradient(closest-side,#fffaf0 7%,rgba(var(--tone),.95) 15%,rgba(var(--tone),.42) 27%,rgba(var(--tone),.16) 48%,rgba(var(--tone),.05) 72%,rgba(var(--tone),0))}
 .ui-years{font:400 27px/1.2 "IM Fell English",Georgia,serif;color:var(--gold);margin-top:10px!important}.ui-age{color:var(--mute);margin-top:3px!important}
 .ui-kin{margin:18px 0 0!important;font-size:20px;line-height:1.4}.ui-kin b{display:block;font-weight:400}
-.ui-story{margin-top:18px!important;font-size:20px;line-height:1.55;text-wrap:pretty}
+.ui-story{margin-top:18px!important;font-size:20px;line-height:1.55;text-wrap:pretty}.ui-bio{white-space:pre-line}
 .ui-sec{margin-top:34px}.ui-sec>h3{display:flex;align-items:center;gap:14px;font:italic 400 26px/1.2 "IM Fell English",Georgia,serif;color:var(--gold);margin-bottom:14px}.ui-sec>h3::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(255,205,130,.42),rgba(255,205,130,0))}
 .ui-facts{display:grid;grid-template-columns:max-content 1fr;gap:8px 20px;margin:0}.ui-facts dt{color:var(--mute)}.ui-facts dd{margin:0}
 .ui-fam{display:grid;gap:18px}.ui-fam h4{margin:0 0 8px;font-weight:400;color:var(--mute);font-size:18px}

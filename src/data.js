@@ -1,5 +1,5 @@
-import {TREE, NOW} from './tree.js';
-export {TREE, CONFIG, NOW} from './tree.js';
+import {TREE, NOW, shortDate} from './tree.js';
+export {TREE, CONFIG, NOW, shortDate} from './tree.js';
 // HOME and PARTNER are the two people at the heart of the tree. PARTNER is null when there is only one.
 export const PEOPLE=TREE.people, HOME=TREE.config.heart[0]??null, PARTNER=TREE.config.heart[1]??null;
 export const BY_ID=new Map(PEOPLE.map(p=>[p.id,p]));
@@ -12,8 +12,9 @@ export const parentsOf=id=>(BY_ID.get(id)?.parents||[]).filter(i=>BY_ID.has(i));
 export const spousesOf=id=>(BY_ID.get(id)?.spouses||[]).map(s=>s.id).filter(i=>BY_ID.has(i));
 export const siblingsOf=id=>[...new Set(parentsOf(id).flatMap(childrenOf))].filter(i=>i!==id);
 export const yr=s=>(String(s||'').match(/\b1[0-9]{3}\b|\b20\d\d\b/)||[''])[0];
-const edge=s=>(String(s||'').match(/^(after|before) /i)||[''])[0].toLowerCase()+yr(s);
-export const yearsLabel=p=>p.added?'Added by family':p.living?'Private':p.loved?'Remembered with love':(yr(p.birth)||yr(p.death))?(!yr(p.birth)&&/^(after|before) /i.test(p.death)?'Died '+edge(p.death):yr(p.birth)&&edge(p.birth)===edge(p.death)?edge(p.birth):(yr(p.birth)?edge(p.birth):'?')+' to '+(yr(p.death)?edge(p.death):'?')):'Dates not found';
+// The years under a name. A guess stays a guess: 'about 1868 to 1940'.
+export const yearsLabel=p=>{if(p.added)return'Added by family';if(p.living)return'Private';if(p.loved)return'Remembered with love';const b=shortDate(p.birth),d=shortDate(p.death),y=s=>s.replace(/^about /,'');
+ return !b&&!d?'Dates not found':!b&&/^(after|before) /.test(d)?'Died '+d:b===d?b:b&&y(b)===y(d)?'about '+y(b):(b||'?')+' to '+(d||'?')};
 // Adds a guest at runtime. Caller supplies {id,name,sex,parents,spouses}. Returns the stored person.
 export function addPerson(p){const base=(p.parents||[]).map(i=>BY_ID.get(i)).filter(Boolean),sp=(p.spouses||[]).map(s=>BY_ID.get(s.id)).filter(Boolean);
  const n={birth:'',birthPlace:'',death:'',deathPlace:'',burial:'',bio:'',sources:[],conflicts:[],confidence:'high',sex:'U',spouses:[],parents:[],...p,living:true,added:true,

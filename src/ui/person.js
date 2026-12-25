@@ -1,7 +1,7 @@
 // The person card.
 import {TREE} from '../tree.js'; const PH = TREE.photos;
-import {PEOPLE, BY_ID, HOME, PARTNER, parentsOf, childrenOf, spousesOf, siblingsOf} from '../data.js';
-import {relation} from '../kin.js';
+import {PEOPLE, BY_ID, HOME, PARTNER, parentsOf, childrenOf, spousesOf, siblingsOf, shortDate} from '../data.js';
+import {relation, bond} from '../kin.js';
 import {h, btn} from './dom.js';
 const shown = id => !BY_ID.get(id)?.living; // of the living, only a name and family links
 import {pretty, ageLine, toBoth, toHeart, cap, yearsLabel, calledName, hearts, heartName} from './facts.js';
@@ -11,7 +11,7 @@ const photosOf = id => !shown(id) ? [] : (PH.gallery || []).filter(g => (g.peopl
 
 export function chip(id, go, note) {
   const p = BY_ID.get(id), img = portrait(id);
-  return h('button', {type: 'button', class: 'ui-chip', onclick: () => go(id)}, img && h('img', {src: img, alt: '', loading: 'lazy'}), h('span', null, pretty(p.name), ' ', h('small', null, [yearsLabel(p), note].filter(Boolean).join(', '))));
+  return h('button', {type: 'button', class: 'ui-chip', onclick: () => go(id)}, img && h('img', {src: img, alt: '', loading: 'lazy'}), h('span', null, h('bdi', null, pretty(p.name)), ' ', h('small', null, [yearsLabel(p), note].filter(Boolean).join(', '))));
 }
 const TRUST = {high: 'Well supported. Good records back this up.', medium: 'Likely. The records fit, but we are not certain.', low: 'We think so. This one is not proven.'};
 // where there is no portrait, their light stands in for them, in the colour it has on the tree
@@ -24,20 +24,24 @@ export function personCard(id, {go, connect, zoom, remove}) {
     const p = BY_ID.get(id), img = portrait(id), pics = photosOf(id), fam = h('div', {class: 'ui-fam'}), quiet = p.living;
     const row = (title, ids, note) => ids.length && fam.append(h('div', null, h('h4', null, title), h('div', {class: 'ui-chips'}, ids.map(i => chip(i, go, note?.(i))))));
     const kids = childrenOf(id);
-    row(parentsOf(id).length > 1 ? 'Parents' : 'Parent', parentsOf(id));
-    row('Married to', spousesOf(id), i => { const s = p.spouses.find(x => x.id === i), y = !quiet && !BY_ID.get(i).living && String(s?.married || '').match(/\d{4}/); return y ? 'married ' + y[0] : ''; });
-    row(kids.length === 1 ? 'Child' : 'Children, ' + kids.length + ' in this tree', kids);
+    const how = (i, link) => link ? relation(i, id)?.text || '' : '', of = (i, whose) => BY_ID.get(i).via?.[whose]; // 'foster father', when the records say so
+    row(parentsOf(id).length > 1 ? 'Parents' : 'Parent', parentsOf(id), i => how(i, of(id, i)));
+    // only what the records say: with no word about a wedding, the heading leaves it open
+    const mates = {wed: [], '': [], not: [], ended: []}; for (const i of spousesOf(id)) mates[bond(id, i)].push(i);
+    const when = i => { const y = !quiet && !BY_ID.get(i).living && shortDate(p.spouses.find(x => x.id === i)?.married); return y ? 'married ' + y : ''; }, one = mates[''].length === 1 && {M: 'Husband or partner', F: 'Wife or partner'}[BY_ID.get(mates[''][0]).sex];
+    row('Married to', mates.wed, when); row(one || (mates[''].length > 1 ? 'Husbands, wives and partners' : 'Husband, wife or partner'), mates['']); row(mates.not.length > 1 ? 'Partners' : 'Partner', mates.not); row('Was married to', mates.ended, when);
+    row(kids.length === 1 ? 'Child' : 'Children, ' + kids.length + ' in this tree', kids, i => how(i, of(i, id)));
     if ((quiet || p.loved) && !kids.length) row('Children in this family', spousesOf(id).flatMap(childrenOf).filter(i => BY_ID.get(i).living || BY_ID.get(i).loved));
-    row('Brothers and sisters', siblingsOf(id).sort((a, b) => BY_ID.get(a).year - BY_ID.get(b).year), i => { const t = relation(i, id)?.text || ''; return t.startsWith('half') ? t : ''; });
-    const facts = h('dl', {class: 'ui-facts'}), fact = (k, ...v) => { const t = v.filter(Boolean).join(', '); if (t) facts.append(h('dt', null, k), h('dd', null, t)); };
+    row('Brothers and sisters', siblingsOf(id).sort((a, b) => BY_ID.get(a).year - BY_ID.get(b).year), i => { const t = relation(i, id)?.text || ''; return /^half|^step|foster|guardian/.test(t) ? t : ''; });
+    const facts = h('dl', {class: 'ui-facts'}), fact = (k, ...v) => { v = v.filter(Boolean); if (v.length) facts.append(h('dt', null, k), h('dd', null, v.map((t, i) => [i ? ', ' : '', h('bdi', null, t)]))); }; // each part keeps its own direction, so a date beside an Arabic or Hebrew name stays in order
     if (!quiet) { fact('Born', p.birth, p.birthPlace); fact('Died', p.death, p.deathPlace); fact('Buried', p.burial); for (const s of p.spouses) if (!BY_ID.get(s.id)?.living && (s.married || s.place)) fact('Married', calledName(BY_ID.get(s.id)), s.married, s.place); }
     const kin = toBoth(id).map(cap), age = ageLine(p);
     const aim = id === HOME ? (relation(id, PARTNER) ? PARTNER : null) : toHeart(id) ? HOME : null;
     box.append(
       h('div', {class: 'ui-hero'}, img && h('button', {type: 'button', class: 'ui-oval', 'aria-label': 'See the photo of ' + pretty(p.name) + ' larger', onclick: () => pics.length ? zoom(pics, Math.max(0, pics.findIndex(g => g.kind === 'portrait'))) : zoom([{src: img, caption: pretty(p.name), people: [id]}], 0)}, h('img', {src: img, alt: ''})), !img && spark(p),
-        h('div', null, h('h2', {class: 'ui-h'}, pretty(p.name)), h('p', {class: 'ui-years'}, quiet && !p.added ? 'Private' : yearsLabel(p)), age && h('p', {class: 'ui-age'}, age))),
+        h('div', null, h('h2', {class: 'ui-h'}, pretty(p.name)), h('p', {class: 'ui-years'}, quiet && !p.added ? 'Private' : cap(yearsLabel(p))), age && h('p', {class: 'ui-age'}, age))),
       h('p', {class: 'ui-kin'}, (hearts.includes(id) ? ['At the heart of this tree', ...kin] : kin).map(k => h('b', null, k + '.'))),
-      !quiet && p.bio ? h('p', {class: 'ui-story' + (p.bio.length < 140 ? ' ui-short' : '')}, p.bio) : '',
+      !quiet && p.bio ? h('p', {class: 'ui-story ui-bio' + (p.bio.length < 140 ? ' ui-short' : '')}, p.bio) : '',
       connect ? h('div', {class: 'ui-acts'}, aim && btn('Trace the light to ' + heartName(aim), () => connect(id, aim), {icon: 'star', class: 'ui-line'}), PEOPLE.length > 1 && btn('Compare with someone', () => connect(id, null), {icon: 'link', class: 'ui-line'})) : '',
       pics.length ? h('section', {class: 'ui-sec'}, h('h3', null, pics.length === 1 ? 'Photo' : 'Photos'), h('div', {class: 'ui-photos'}, pics.map((g, i) => h('button', {type: 'button', 'aria-label': 'See larger: ' + (g.caption || 'photo'), onclick: () => zoom(pics, i)}, h('img', {src: g.src, alt: '', loading: 'lazy'}))))) : '',
       fam.children.length ? h('section', {class: 'ui-sec'}, h('h3', null, 'Family'), fam) : '',
