@@ -33,6 +33,7 @@ Only `people` is needed. Everything else may be left out, and then its button is
 | `id` | Any short text that is only for this tree. It keeps what visitors add to two trees apart |
 | `now` | The year to treat as today. Leave it out to use the real one |
 | `sample` | `true` only for the example family |
+| `settled` | What became of people whom visitors added: `{"<hash of the added id>": "<id in this file>"}`. The text is empty when that person was taken out. The page writes this itself |
 
 ## people
 
@@ -59,18 +60,27 @@ Only `people` is needed. Everything else may be left out, and then its button is
 Only `id` is needed. A name helps.
 
 - `sex`: `"M"`, `"F"` or `"U"`. It is only used for words such as aunt and uncle.
-- `birth`, `death`, `married`: plain words that hold a year with four numbers. `"3 March 1871"`, `"1871"`, `"about 1871"`, `"before 1871"` and `"after 1871"` all work. Leave it empty if nobody knows. The tree then works out a likely place from the family around them, and does not claim to know the date.
+- `birth`, `death`, `married`: plain words that hold a year with four numbers. `"3 March 1871"`, `"1871"`, `"about 1871"`, `"before 1871"` and `"after 1871"` all work. A death that is only `"after"` some year does not show that the person has died, so add `"living": false` if you know. Leave it empty if nobody knows. The tree then works out a likely place from the family around them, and does not claim to know the date.
 - `birthPlace`, `deathPlace`: from small to large, with commas: `"Bergen, Norway"`. The journeys use them.
 - `parents`: up to two ids. Children are worked out from this, so there is no list of children.
-- `spouses`: it is enough to write it for one of the two.
+- `via`: how a child came to someone in `parents`, when it was not by birth: `{"hal-tarn-1890": "foster"}`. It can be `"step"`, `"foster"` or `"guardian"`. It is only kept when the child and that parent have both died. Adoption is not written here, and the page never announces it.
+- `spouses`: it is enough to write it for one of the two. Two more things can stand beside `married` and `place`, and they are only kept when both people have died. `"ended": true` means that the records show a divorce or an annulment. `"wed": true` means that there is a record of the marriage, even with no date. `"wed": false` means that the records say they were not married. Leave them out when nobody knows.
+- `familyFirst`: `true` when the family name comes first in `name`, as in `"Nguyễn Ngọc Mai"`.
 - `living`: `true` shows a name and family links, and nothing else. `false` means that they have died. See **Living people** above for what happens when it is not there.
 - `loved`: `true` for someone who died not long ago. It shows “Remembered with love” in place of the years.
+- `bio`: an empty line starts a new paragraph. **Make your own** keeps up to 20,000 letters.
 - `confidence`: `"high"`, `"medium"` or `"low"`. Less certain people have a fainter light.
 - `sources`: `url` becomes a link if it starts with `http`.
 - `conflicts`: sentences about where the records disagree.
 - `order`: a number, for brothers and sisters whose birth order is known when their dates are not.
 
 Links to people who are not in the file are ignored.
+
+### What comes from a GEDCOM file
+
+- When a file names two families for one child, the family that adopted the child comes first, then the birth parents, then step, foster and guardian homes. For someone who has died, the others are named in their story, as in `The records also name Rolf Eng as a step-parent.` For someone who may be living, nothing is said.
+- Nicknames, married names and other spellings go in the story as `Also recorded as …`. For living people they are left out, and only used to recognise the name.
+- Notes, stories beside an event or a marriage, military service, school, religion and cause of death go in only when you choose to use the notes. A note about a marriage goes in only when both people have died.
 
 ## photos
 
@@ -159,6 +169,8 @@ A site can add its own button to the last step of **Make your own**. Set this be
 ```js
 globalThis.livingTreeHost = {label: 'Save to our site', save: async raw => { /* raw is a tree.json, with living people already protected */ }};
 ```
+
+`protect()` in `src/import/privacy.js` makes that file. Besides `raw` it tells what was done: `words` (ids whose story lost sentences about living people), `cut` (ids whose story was too long), `renamed` (`{old id: new id}`) and `titles` (which of `title`, `family` and `bookTitle` name someone living). `known` can hold more people than the tree, such as those who were left out. They are only used to recognise names and are never written.
 
 If `save` throws, the page shows the error's `message`. Without `livingTreeHost`, nothing changes.
 
