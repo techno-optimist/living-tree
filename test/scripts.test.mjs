@@ -45,6 +45,7 @@ test('importing a file says what was left out, and never takes a living name for
 });
 test('notes for the time capsule go into the page once, and cannot end their script', () => {
   const n = {id: 'note-1', from: 'Willa', text: 'Bread. </script><b>', date: '2026'}, {html, tree} = build({people: [{id: 'a', name: 'Olaf Moss', birth: '1850', death: '1920'}], notes: [n, {id: 5}]}); assert.deepEqual(JSON.parse(part(html, 'ui-added-people')), {v: 1, people: [], notes: [n]}); assert.equal('notes' in tree, false);
+  const left = build({people: [{id: 'a', name: 'Olaf Moss', birth: '1850', death: '1920'}], gone: ['1ab2cd']}); assert.deepEqual(JSON.parse(part(left.html, 'ui-added-people')), {v: 1, people: [], notes: [], gone: ['1ab2cd']}); assert.equal('gone' in left.tree, false); // notes that were left out stay out
 });
 test('the build keeps plain added ids, and what became of them', () => {
   const id = 'added-k3j9x2m4q812', {tree} = build({config: {settled: {ab1: id, cd2: 'tess-1990', ef3: 'gone'}}, people: [{id, name: 'Bo Moss', living: true}, {id: 'tess-1990', name: 'Tess Moss', living: true}]}); assert.equal(tree.people[0].id, id); assert.deepEqual(tree.config.settled, {ab1: id, cd2: tree.people[1].id, ef3: ''}); assert.doesNotMatch(JSON.stringify(tree), /1990/);

@@ -12,11 +12,15 @@ export const cleanAdded = r => r && typeof r === 'object' && typeof r.id === 'st
 export const cleanNote = n => n && typeof n.id === 'string' && typeof n.text === 'string' && typeof n.from === 'string' ? {id: n.id.slice(0, 40), from: n.from.slice(0, 60), text: n.text.slice(0, 2000), date: String(n.date || '').slice(0, 40)} : null;
 export const readAdded = s => { let d = s; if (typeof s === 'string') try { d = JSON.parse(s || 'null'); } catch { d = null; } return {notes: list(d?.notes).map(cleanNote).filter(Boolean), people: list(d?.people).map(cleanAdded).filter(Boolean), gone: list(d?.gone).filter(x => typeof x === 'string')}; };
 
+// Was this one taken out? A page writes only hashes of the notes that were left out of it, so an id never says anything about anybody
+export const takenOut = gone => { const g = new Set(gone); return id => g.has(id) || g.has(hash(id)); };
 // Two lists become one. What was taken out in either of them stays out.
 export function mergeAdded(a, b) {
-  const gone = new Set([...a.gone, ...b.gone]), byId = (...l) => [...new Map(l.flat().filter(x => !gone.has(x.id)).map(x => [x.id, x])).values()];
-  return {gone: [...gone], notes: byId(a.notes, b.notes), people: byId(a.people, b.people).map(r => ({...r, parents: r.parents.filter(i => !gone.has(i)), spouses: r.spouses.filter(s => !gone.has(s.id))}))};
+  const gone = [...new Set([...a.gone, ...b.gone])], out = takenOut(gone), byId = (...l) => [...new Map(l.flat().filter(x => !out(x.id)).map(x => [x.id, x])).values()];
+  return {gone, notes: byId(a.notes, b.notes), people: byId(a.people, b.people).map(r => ({...r, parents: r.parents.filter(i => !out(i)), spouses: r.spouses.filter(s => !out(s.id))}))};
 }
+// What a browser keeps for one tree. Pages of version 1.0.0 write their whole drawer over, and drop whoever they cannot place. So their drawer is only read, and never trusted to hold everyone
+export const drawers = (old, now) => mergeAdded(readAdded(old), readAdded(now));
 
 // Finds the place of each added person in this tree. has(id): is this person in the file. settled: what the owner did with people added before.
 // Gives {placed: parents before children, waiting: who has nobody to stand beside here}. A link is never moved to somebody else.
