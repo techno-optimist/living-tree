@@ -65,13 +65,15 @@ export function createIntro(host, app) {
   const family = String(CONFIG.family || '').trim().replace(/[.\s]+$/, ''), picks = [story, pick('explore', false, 'Explore the tree', 'Touch any light to meet someone')];
   if (HAS_BOOK) picks.push(pick('book', false, BOOK_TITLE.length < 32 ? BOOK_TITLE : 'Open the book', 'A family story, to read'));
   if (CONFIG.sample) picks.push(pick('make', false, 'Make your own', 'A tree like this, for your family'));
-  const title = h('div', { class: 'st-title' }, heading(), h('p', null, family && h('span', null, family + '.'), family && ' ', h('span', null, CONFIG.sample ? 'A made-up family, to explore.' : 'Every light is one of us.')), h('div', { class: 'st-picks' + (picks.length % 2 ? '' : ' st-even') }, picks));
+  // whoever was given a saved tree sees this too, so it is quiet and says that nothing here is changed
+  const change = !CONFIG.sample && h('button', { type: 'button', class: 'st-btn', style: '--i:4;display:block;width:100%;margin:8px 0 0;padding:6px 0;font-size:17px;line-height:1.3;text-align:inherit;color:#e6dfcb;text-shadow:0 0 8px #05080a,0 1px 3px #05080a', onclick: () => leave('make') }, h('span', { style: 'text-decoration:underline;text-underline-offset:4px;text-decoration-color:rgba(255,196,107,.6)' }, 'Change this tree'), h('br'), 'It makes a new file. This one stays as it is.');
+  const title = h('div', { class: 'st-title' }, heading(), h('p', null, family && h('span', null, family + '.'), family && ' ', h('span', null, CONFIG.sample ? 'A made-up family, to explore.' : 'Every light is one of us.')), h('div', { class: 'st-picks' + (picks.length % 2 ? '' : ' st-even') }, picks), change);
   const skip = h('button', { type: 'button', class: 'st-btn st-skip', onclick: () => finale(true) }, 'Skip');
   const root = h('div', { class: 'st st-intro' }, canvas, veil, count, title, gate, skip); host.replaceChildren(root);
   const ember = makeEmber(canvas);
 
   // the tree waits in the dark, already looking at its first light
-  const insets = () => { const w = host.clientWidth || innerWidth, hh = host.clientHeight || innerHeight; return w > hh ? { top: hh * .03, bottom: hh * .03, right: -w * .34 } : { top: hh * .29, bottom: hh * (.295 + Math.max(0, picks.length - 3) * .085), right: 0 }; };
+  const insets = () => { const w = host.clientWidth || innerWidth, hh = host.clientHeight || innerHeight; return w > hh ? { top: hh * .03, bottom: hh * .03, right: -w * .34 } : { top: hh * .29, bottom: hh * (.295 + (Math.max(0, picks.length - 3) + (change ? .8 : 0)) * .085), right: 0 }; };
   engine.setInteractive(false); engine.setLabels('none'); engine.setOrbit(false); engine.setYear(LIT); engine.setInsets?.({ top: 0, bottom: 0, right: 0 }); engine.flyTo(FIRST, { duration: 0, close: true });
   const life = new Run((_, dt) => { if (!ember.draw(dt, calm) && canvas.isConnected) canvas.remove(); });
   life.go(async R => { await R.wait(1.2); if (state === 'gate') engine.pause(); });

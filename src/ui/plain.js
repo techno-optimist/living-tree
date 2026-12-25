@@ -15,7 +15,7 @@ export function createPlain(host, app, openBook) {
   const go = id => panel.open('person', {label: pretty(BY_ID.get(id).name), tall: true, build: personCard(id, {go, zoom: (pics, i) => lightbox(root, pics, i, go)}), back: btn('Everyone', list, {icon: 'back', class: 'ui-back'})});
   const say = h('main', {class: 'ui-calm'}, h('h1', {class: 'ui-h', style: 'margin:0'}, CONFIG.title),
     none ? h('p', {class: 'ui-lead'}, 'There is no one in this tree yet.') : [h('p', {class: 'ui-lead'}, 'This device cannot draw the tree of light. A newer phone, tablet or computer should.'), h('p', {class: 'ui-lead'}, 'You can still meet everyone here, by name.')],
-    h('div', {class: 'ui-acts'}, !none && btn('See everyone', list, {icon: 'list', class: 'ui-main'}), HAS_BOOK && btn(BOOK_TITLE, () => openBook(app), {icon: 'star', class: 'ui-line'}), btn('Make your own', () => openMaker(app), {icon: 'sprout', class: none ? 'ui-main' : 'ui-line'})));
+    h('div', {class: 'ui-acts'}, !none && btn('See everyone', list, {icon: 'list', class: 'ui-main'}), HAS_BOOK && btn(BOOK_TITLE, () => openBook(app), {icon: 'star', class: 'ui-line'}), btn(none || CONFIG.sample ? 'Make your own' : 'Change this tree', () => openMaker(app), {icon: 'sprout', class: none ? 'ui-main' : 'ui-line'})));
   root.append(say); const panel = createPanel(root, () => {});
   addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented && !e.target.closest?.('[aria-modal=true]')) panel.close(); });
   return {openPerson: go, openList: list, openBook: () => HAS_BOOK && openBook(app), close: () => panel.close()};
