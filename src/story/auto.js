@@ -35,7 +35,7 @@ export function writeFilm(tree, trips = {}) {
   const hidden = p => !!(p.living || p.added || p.loved), sure = p => p.confidence !== 'low';
   const born = p => hidden(p) ? null : readDate(p.birth), died = p => hidden(p) ? null : readDate(p.death), bornSure = p => sure(p) && born(p)?.sure ? born(p) : null, diedSure = p => sure(p) && died(p)?.sure ? died(p) : null;
   const clean = p => String(p.name || '').replace(/\s*\([^)]*\)/g, '').replace(/[/]/g, ' ').replace(/\s+/g, ' ').trim(), called = p => { const n = clean(p), q = n.match(/["“]([^"”]+)["”]/); return q ? (q[1] + ' ' + n.slice(n.indexOf(q[0]) + q[0].length)).replace(/\s+/g, ' ').trim() : n; };
-  const named = p => !!p && !NOBODY.test(clean(p)) && !/\bunknown\b/i.test(clean(p));
+  const named = p => !!p && !NOBODY.test(clean(p)) && !(p.living && /^(living|private)\b/i.test(clean(p))) && !/\bunknown\b/i.test(clean(p));
   const short = s => { if (s.length <= 44) return s; const w = s.split(' '); s = w.length > 2 ? w[0] + ' ' + w.at(-1) : s; return s.length > 44 ? [...s].slice(0, 42).join('') + '…' : s; };
   const full = p => named(p) ? short(called(p)) : 'someone whose name is lost';
   // In some places the family name comes first. The file may say so of a person, or it can be seen in the whole tree. Then a first word is not a first name, and whole names are used.

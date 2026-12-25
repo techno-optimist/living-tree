@@ -97,3 +97,8 @@ test('a hand-written film with the wrong kind of thing in it is mended', () => {
   const t = prepare(FAMILIES.forty), a = t.config.heart[0], [c] = mendStory({ chapters: [{ id: 5, title: { a: 1 }, lines: ['Hello.'], photos: 'g', quote: 'x', quotes: 'y', see: { 0: 'x', 1: [a] }, acts: 'dark', hold: { 0: 'long' }, dark: 'x', ring: [a, 'nobody'], when: 1900 }] }, t).chapters;
   assert.equal(c.id, '5'); assert.equal(c.title, 'Chapter 1'); assert.deepEqual(c.photos, []); assert.deepEqual(c.quotes, []); assert.deepEqual(c.see, { 1: [a] }); assert.deepEqual(c.ring, [a]); assert.deepEqual(c.dark, []); assert.equal(c.when, '1900');
 });
+test('a file that hides the living as "Living Tarrant" gives nobody the name Living', () => {
+  const l = (id, name, o = {}) => person(id, name, {living: true, ...o}), {chapters} = film({config: {heart: ['a', 'b'], now: 2026}, people: [person('a', 'Joe Tarrant', {sex: 'M', birth: '1930', death: '2001', spouses: [{id: 'b', married: '1955'}]}), person('b', 'Peg Holl', {sex: 'F', birth: '1932', death: '2010'}), l('c', 'Living Tarrant', {parents: ['a', 'b'], spouses: [{id: 'e'}]}), l('d', 'Living Tarrant', {parents: ['a', 'b']}), l('e', 'Living Smith'), l('f', 'Private Tarrant', {parents: ['c', 'e']}), l('g', 'Living Tarrant', {parents: ['c', 'e']})]}), all = chapters.map(text).join('\n');
+  assert.doesNotMatch(all, /\bLiving\b|\bPrivate\b/); assert.ok(!chapters.some(c => c.kind === 'name'));
+  const kept = film({config: {heart: ['a'], now: 2026}, people: [person('a', 'Livingston Hill', {birth: '1850', death: '1900'}), l('b', 'Livia Hill', {parents: ['a']})]}).chapters.map(text).join('\n'); assert.match(kept, /Livingston/); assert.match(kept, /Livia/); // other names are left as they are
+});
