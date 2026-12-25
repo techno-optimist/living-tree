@@ -20,7 +20,8 @@ export const ringSize = n => Math.ceil(n / 40), ringSteps = n => Math.ceil(n / r
 const mix = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.codePointAt(0), 16777619); return h >>> 0; };
 const dice = seed => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = (t + Math.imul(t ^ t >>> 7, 61 | t)) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const MADE = new RegExp('(?<=^|\\s)(?:(?:Work in the records: |Also recorded as |The records also name )' + SENTENCE + '|(?:Christened|Baptized|Left home|Arrived|Became a citizen) (?:on|in|before|after|between|from|until) (?:[\\p{L}\\d]+ ){0,6}\\d{4}(?:\\.|, ' + SENTENCE + '))', 'gu');
-const NOBODY = /^(unnamed|not known|no name|private|living|n\.?n\.?|\?+|-+|_+)?$/i, UNNAMED = /^(still-?born|still-?birth|unnamed|unknown|baby|infant|child|son|daughter|boy|girl)$/i;
+const NOBODY = /^(unnamed|not known|no name|private|living|n\.?n\.?|\?+|-+|_+)?$/i, UNNAMED = /^(still-?born|still-?birth|unnamed|unknown|baby|infant|newborn|miscarriage|miscarried|twin|triplet|male|female|child|son|daughter|boy|girl)$/i;
+const JOINS = x => /^[ye]$/.test(x) || /^(de|del|des|di|da|das|dos|du|la|le|las|los|van|von|der|den|ter|ten|st\.?)$/i.test(x), JR = /,?\s+(Jr|Sr|I{2,3}|IV)\.?$/i;
 const LOST = 'someone whose name is lost', KEPT = 'someone whose name is not shown here', MANY = { [LOST]: 'people whose names are lost', [KEPT]: 'people whose names are not shown here', 'a baby': 'babies', 'a child': 'children' };
 
 export function writeFilm(tree, trips = {}) {
@@ -36,18 +37,28 @@ export function writeFilm(tree, trips = {}) {
   const hidden = p => !!(p.living || p.added || p.loved), sure = p => p.confidence !== 'low';
   const born = p => hidden(p) ? null : readDate(p.birth), died = p => hidden(p) ? null : readDate(p.death), bornSure = p => sure(p) && born(p)?.sure ? born(p) : null, diedSure = p => sure(p) && died(p)?.sure ? died(p) : null;
   const clean = p => String(p.name || '').replace(/\s*\([^)]*\)/g, '').replace(/[/]/g, ' ').replace(/\s+/g, ' ').trim(), called = p => { const n = clean(p), q = n.match(/["“]([^"”]+)["”]/); return q ? (q[1] + ' ' + n.slice(n.indexOf(q[0]) + q[0].length)).replace(/\s+/g, ' ').trim() : n; };
-  // "Stillborn", "Infant Son" and "Baby Girl" are not names. Gives 'a baby', 'a son', or '' when it is a name, or when the records show somebody who grew up (Son and Baby are names too)
-  const unborn = p => /\bstill-?(born|birth)\b/i.test(clean(p)), baby = p => {
-    const w = clean(p).split(' '), sets = w.length < 2 ? [w] : whole(p) ? [w.slice(1), w.slice(0, -1)] : [w.slice(0, -1)]; if (!sets.some(g => g.every(x => UNNAMED.test(x)))) return ''; if (hidden(p)) return unborn(p) ? 'a baby' : '';
-    const g = ageAt(bornSure(p), diedSure(p)); if (kidsOf(p.id).length || p.spouses.length || g?.n > 4) return ''; if (/\b(still-?\w+|baby|infant)\b/i.test(clean(p)) || g?.n < 3) return 'a baby'; const k = sets.flat().find(x => /^(child|son|daughter|boy|girl)$/i.test(x)); return k ? 'a ' + k.toLowerCase() : '';
+  // The words before the last name. That can have more than one word: small ones ("de la Cruz"), and those a parent has too ("García López"). The middle name of a parent with the same last name is not one of them
+  const tail = p => clean(p).replace(JR, '').toLowerCase().split(' '), front = (p, n) => {
+    const w = n.replace(JR, '').split(' '), end = w.at(-1).toLowerCase(), up = p.parents.map(P).filter(Boolean).map(q => ({ v: tail(q), sex: q.sex })), of = x => up.some(({ v, sex }) => v.length > 1 && (v.at(-1) === x || (v.slice(1, -1).includes(x) && v.at(-1) !== end && !(sex === 'F' && up.some(o => o.v.at(-1) === end)))));
+    if (w.length < 2) return w; if (p.familyFirst) return w.slice(1); let k = w.length - 1; while (k > 1 && (JOINS(w[k - 1]) || of(w[k - 1].toLowerCase()))) k--; return w.slice(0, k);
   };
-  const named = p => !!p && !NOBODY.test(clean(p)) && !(p.living && /^(living|private)\b/i.test(clean(p))) && !/\b(unknown|unnamed)\b/i.test(clean(p)) && !baby(p);
+  // "No Name", "Still Born", "Twin 2" and "Son of Tom Lane", in the words that are looked for
+  const plainly = p => clean(p).replace(/\b(?:no name|not named)\b/gi, 'Unnamed').replace(/\bstill born\b/gi, 'Stillborn').replace(/\b(twin|triplet|baby|infant|child|boy|girl)\s+(?:#?\d+|[A-D])(?=\s|$)/gi, '$1').replace(/\b(stillborn|infant|baby|child|son|daughter|boy|girl)\s+of\s.*$/i, '$1 .');
+  // "Stillborn", "Infant Son" and "Baby Girl" are not names. Gives 'a baby', 'a son', or '' when it is a name, or when the records show somebody who grew up (Son and Baby are names too)
+  const unborn = p => /\bstill[- ]?(born|birth)\b/i.test(clean(p)), baby = p => {
+    const n = plainly(p), w = n.split(' '), kin = new Set(p.parents.map(P).filter(Boolean).flatMap(tail)), sets = familyFirst && !p.familyFirst && w.length > 1 ? [w.slice(1), w.length === 2 && /^son$/i.test(w[0]) ? [] : w.slice(0, -1)] : [front(p, n)], // Son is a family name too
+      no = sets.find(l => l.length && l.every(x => UNNAMED.test(x) && !kin.has(x.toLowerCase()))); if (!no) return ''; if (hidden(p)) return unborn(p) ? 'a baby' : '';
+    const g = ageAt(bornSure(p), diedSure(p)); if (kidsOf(p.id).length || p.spouses.length || g?.n > 4) return ''; if (no.some(x => /^(still.*|baby|infant|newborn|miscarr.*)$/i.test(x)) || g?.n < 3) return 'a baby'; const k = no.find(x => /^(child|son|daughter|boy|girl)$/i.test(x)); return k ? 'a ' + k.toLowerCase() : no.some(x => /^(twin|triplet|male|female)$/i.test(x)) ? 'a child' : '';
+  };
+  const named = p => !!p && !NOBODY.test(clean(p)) && !(p.living && /^(living|private)\b/i.test(clean(p))) && !/\b(unknown|unnamed|no name|not named)\b/i.test(clean(p)) && !baby(p);
   const short = s => { if (s.length <= 44) return s; const w = s.split(' '); s = w.length > 2 ? w[0] + ' ' + w.at(-1) : s; return s.length > 44 ? [...s].slice(0, 42).join('') + '…' : s; };
   // a name that the family chose not to show is not lost, and that person may be watching
   const full = p => named(p) ? short(called(p)) : baby(p) || (p.living ? KEPT : LOST);
   // In some places the family name comes first. The file may say so of a person, or it can be seen in the whole tree. Then a first word is not a first name, and whole names are used.
   const familyFirst = tree.familyFirst, whole = p => familyFirst || p.familyFirst;
-  const given = p => { if (!named(p) || whole(p)) return full(p); return short(called(p).replace(/^(Stillborn|Infant)\s+(?=\S+\s)/i, '').replace(/^(Rev|Dr|Capt|Lt|Col|Deacon|Sir|Lady|Mrs|Mr|Miss|Ms)\.?\s+/i, '').split(' ')[0]) || full(p); };
+  // "Stillborn John Lane" is John. When a parent is missing, or both have one last name, "Garrow Pell" may be all last name, so both words are said
+  const bare = p => { const n = called(p); if (!/^(still[- ]?born|infant|newborn|twin|triplet)\s/i.test(n)) return ''; const w = n.replace(/^still born/i, 'Stillborn').split(' '), k = w.findIndex(x => !UNNAMED.test(x) && /\p{L}/u.test(x)), up = p.parents.map(P).filter(q => q && named(q)).map(tail); if (k < 0 || k >= front(p, w.join(' ')).length) return ''; return up.length > 1 && up.every(v => v.length > 1) && up[0].at(-1) !== up[1].at(-1) ? w[k] : w.slice(k).join(' '); };
+  const given = p => { if (!named(p) || whole(p)) return full(p); return short(bare(p) || called(p).replace(/^(Rev|Dr|Capt|Lt|Col|Deacon|Sir|Lady|Mrs|Mr|Miss|Ms)\.?\s+/i, '').split(' ')[0]) || full(p); };
   const nameless = l => { const m = new Map(); for (const p of l) if (!named(p)) m.set(full(p), (m.get(full(p)) || 0) + 1); return [...m].map(([w, n]) => n === 1 ? w : count(n) + ' ' + (MANY[w] || w.slice(2) + 's')); }; // told together, after the names
   const twin = B && given(A) === given(B), a = twin ? full(A) : given(A), b = B ? (twin ? full(B) : given(B)) : '', pair = [A, B].filter(Boolean), known = pair.every(named), both = known ? list(B ? [a, b] : [a]) : list([...pair.filter(named).map(given), ...nameless(pair)]), bothFull = list([...pair.filter(named).map(full), ...nameless(pair)]), us = say(A), They = B ? 'They' : us.He, them = B ? 'them' : us.him;
   const names = ids => { const l = ids.map(P).filter(named), f = l.map(given); return [...f.map((n, k) => f.indexOf(n) !== f.lastIndexOf(n) ? full(l[k]) : n), ...nameless(ids.map(P))]; };
