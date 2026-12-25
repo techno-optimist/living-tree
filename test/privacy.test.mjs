@@ -92,3 +92,47 @@ test('the last guard: a tree written by hand, or sent to a website', () => {
   assert.equal(guard({people: [{...kid}]}, {now: 2190}).living.size, 1); // a year far ahead does not make anyone old
   const sample = JSON.parse(fs.readFileSync(new URL('../sample/tree.json', import.meta.url))), s = guard(sample); assert.deepEqual(s.blanked, []); assert.equal(s.photos, 0); assert.deepEqual(s.raw.photos, sample.photos);
 });
+
+test('what does not prove a death: a date still open, the word Present, and a grave kept for later', async () => {
+  const of = async (...rows) => (await made(['0 @1@ INDI', '1 NAME Maren /Hill/', born, ...rows])).out.raw.people[0].living, next = new Date().getFullYear() + 1; for (const d of ['Present', '(present)', 'Current', 'today', 'AFT 2020', 'BEF ' + next, 'FROM 1988 TO PRESENT']) assert.equal(await of('1 DEAT', '2 DATE ' + d), true, d);
+  for (const p of ['Hill Cemetery (reserved)', 'Hill Cemetery, family plot', 'Prepaid, Hill Cemetery', 'Future: Hill']) assert.equal(await of('1 BURI', '2 PLAC ' + p), true, p); assert.equal(await of('1 BURI', '2 PLAC Hill Cemetery', '2 NOTE Plot is reserved'), true);
+  for (const rows of [['1 BURI', '2 PLAC Hill Cemetery'], ['1 BURI', '2 PLAC Hill Cemetery, Plot 12'], ['1 DEAT', '2 DATE BEF 2015'], ['1 DEAT Y', '2 DATE AFT 2010'], ['1 DEAT', '2 DATE 2012', '1 BURI', '2 PLAC Hill (reserved)']]) assert.equal(await of(...rows), false, rows.join());
+  assert.deepEqual(live([P('a', {birth: '1950', death: 'after 2020'}), P('b', {death: 'after 1850'}), P('c', {birth: '1870', death: 'after 1920'}), P('d', {birth: '1960', death: 'before 2027'}), P('e', {birth: '1960', death: 'before 2020'})]), ['a', 'd']);
+});
+const mother = (note, ...girl) => ['0 @I1@ INDI', '1 NAME Ruth /Quill/', '1 SEX F', '1 BIRT', '2 DATE 1925', '1 DEAT', '2 DATE 2012', '1 FAMS @F1@', '1 NOTE ' + note, '0 @I3@ INDI', '1 NAME Imogen /Quill/', '1 SEX F', '1 BIRT', '2 DATE 1958', ...girl, '1 FAMC @F1@', '0 @F1@ FAM', '1 WIFE @I1@', '1 CHIL @I3@'];
+test('nicknames, married names, small letters and "still lives" are noticed', async () => {
+  const told = async (n, rows = []) => { const {out} = await made([...mother(n, '2 PLAC Leeds', '1 NAME Immy /Osei/', '2 NICK Midge'), ...rows], {notes: true}); return out.raw.people[0].bio; };
+  for (const n of ['Immy is a nurse in Leeds.', 'Midge had cancer.', 'Immy Osei lives in Leeds.', 'imogen had cancer in 2019.', 'Ruth baked. imogen had cancer.', 'Her widower still lives at Overton.', 'Mrs Osei keeps the letters.']) assert.equal(await told(n), '', n); assert.equal(await told('she baked. imogen had cancer in 2019.'), 'she baked.'); assert.equal(await told('She baked bread.'), 'She baked bread.');
+  const {out} = await made(['0 @I9@ INDI', '1 NAME Zed /Moss/', '1 DEAT Y', '1 NOTE Midge Osei called.', ...mother('x', '1 NAME Immy /Osei/', '2 NICK Midge')], {notes: true}); assert.equal(out.raw.people[0].bio, ''); // no family of his, but a whole name
+  const job = (await made(['0 @I1@ INDI', '1 NAME Ruth /Quill/', '1 DEAT', '2 DATE 2012', '1 OCCU nurse to Midge', '1 SOUR Letter from Midge, Leeds', '1 FAMS @F1@', '0 @I3@ INDI', '1 NAME Imogen /Quill/', '2 NICK Midge', '1 FAMC @F1@', '0 @F1@ FAM', '1 WIFE @I1@', '1 CHIL @I3@'])).out.raw; assert.doesNotMatch(JSON.stringify(job), /Midge|Leeds/);
+});
+test('people who are left out are still recognised, and never written', async () => {
+  const {t} = await made([...mother('She baked. Tess Moss, her carer, has epilepsy. She sang.'), '0 @I4@ INDI', '1 NAME Tess /Moss/', '1 BIRT', '2 DATE 1990']), living = findLiving(t.people, {now}), joined = t.people.filter(p => p.name !== 'Tess Moss'), without = (o = {}) => protect({people: joined}, {living, notes: true, ...o});
+  assert.match(without().raw.people[0].bio, /epilepsy/); const o = without({known: t.people}); assert.equal(o.raw.people[0].bio, 'She baked.'); assert.equal(o.raw.people.length, 2); assert.deepEqual(o.words, ['p1']);
+  const {t: u} = await made(mother('Imogen has two sons in Leeds. Ruth sang.')), [ruth, girl] = u.people; for (const known of [[girl], [{...girl, living: false}]]) { const q = protect({people: [ruth]}, {living: new Set(), notes: true, known}); assert.equal(q.raw.people[0].bio, 'Ruth sang.'); assert.equal(q.raw.people.length, 1); } // taken out by hand, with the links she had, and nobody said whether she is living
+});
+test('a removed sentence does not go on in the next line, and paragraphs stay apart', () => {
+  const l = [P('r', {name: 'Ruth Quill', sex: 'F', birth: '1925', death: '2012'}), P('i', {name: 'Imogen Quill', sex: 'F', birth: '1958', parents: ['r']})], {tell} = storyKeeper(l, new Set(['i']), {now});
+  assert.equal(tell('r', 'Ruth baked.\n\nImogen helped.\n\nRuth sang.'), 'Ruth baked.\n\nRuth sang.'); assert.equal(tell('r', 'Ruth baked.\nImogen helped.\nBread, mostly.'), 'Ruth baked.\nBread, mostly.'); assert.equal(tell('r', 'Imogen was treated for a long time at the\nLeeds clinic for depression. Ruth sang.'), 'Ruth sang.'); assert.equal(tell('r', 'Imogen is a daughter.\nShe is a nurse.\n\nBread, mostly.'), 'Bread, mostly.'); assert.equal(tell('r', 'Bread.\nAnd jam.'), 'Bread.\nAnd jam.');
+});
+test('homes and phone numbers of our own time go, old addresses and page numbers stay', async () => {
+  for (const s of ['22 Birch Way', '9 birch road', '07700 900456', '01632 960111', '020 7946 0321', '(020) 7946 0321', '01 23 45 67 89', '12 rue des Lilas', 'Hauptstrasse 12', '14 Church hill lane']) assert.equal(scrub('At ' + s + ', Hill'), 'At, Hill', s); for (const s of ['3 miles down the road', '12 mile road', '2 old farm road', 'page 03 1871 1872', 'Box 0123 45', '01-02-1950', 'In 1850 the road was long', 'Landweg 1850']) assert.equal(scrub(s), s, s);
+  const at = async (birth, death, place, k = 'deathPlace') => (await made(['0 @1@ INDI', '1 NAME Ada /Moss/', '1 BIRT', '2 DATE ' + birth, '1 DEAT', ...(death ? ['2 DATE ' + death] : ['2 CAUS fever']), '2 PLAC ' + place, '1 BURI', '2 PLAC ' + place])).out.raw.people[0][k];
+  for (const [a, b] of [['22 Birch Road, Overton', 'Overton'], ['St Mark, 5 Church Lane, Overton', 'St Mark, Overton'], ['22 Birch Road', '22 Birch Road'], ['100 Mile House, British Columbia', '100 Mile House, British Columbia'], ['Overton, Northshire', 'Overton, Northshire']]) { assert.equal(await at('1925', '2012', a), b); assert.equal(await at('1925', '', a, 'burial'), b); } assert.equal(await at('1820', '1890', '22 Birch Road, Overton'), '22 Birch Road, Overton'); assert.equal(await at('1780', '', '22 Birch Road, Overton'), '22 Birch Road, Overton');
+});
+test('private remarks beside a name go, names stay', () => {
+  for (const n of ['Wren Halloran (adopted)', 'Wren (Adopted) Halloran', 'Wren Halloran - divorced', 'Wren Halloran – adopted by Bo', 'Wren Halloran, adopted', 'Wren Halloran (step-daughter)', 'Wren Halloran [foster]', 'Wren Halloran (was adopted 1980)']) assert.equal(plainName(n), 'Wren Halloran', n); for (const n of ['Wren (Bob) Halloran', 'Wren Hill (born Halloran)', 'Anna Step-Hill', 'Anna (Foster) Hill', 'Anna Gay', 'Anna - Hill', 'Ann Moss, Jr']) assert.equal(plainName(n), n);
+});
+test('first names only: the last name is never the one that stays', () => {
+  for (const [n, want] of [['Halloran, Wren', 'Wren'], ['HALLORAN Wren', 'Wren'], ['Wren Halloran', 'Wren'], ['Wren Halloran, Jr', 'Wren'], ['Moss Hill, Wren', 'Living'], ['WREN HALLORAN', 'WREN'], ['JJ Halloran', 'JJ']]) assert.equal(livingName(P('a', {name: n}), 'first'), want, n);
+  const o = protect({config: {title: 'The Tree', family: 'Imogen Fenwick Family'}, people: [P('a', {name: 'Imogen Fenwick'})]}, {living: new Set(['a']), mode: 'living'}); assert.deepEqual(o.titles, ['family']);
+});
+test('added ids that say nothing are kept, older ones with a name in them are renamed', () => {
+  const plain = 'added-k3j9x2m4q8zt', old = 'added-tess-moss-4k2j9x', t = readTree({config: {made: 1, settled: {abc123: plain, d4: old, e5: 'gone', 'added-tess': 'x', f6: 5}}, people: [{id: plain, name: 'Bo Moss', living: true, parents: [old]}, {id: old, name: 'Tess Moss', living: true}]}); assert.deepEqual(t.config.settled, {abc123: plain, d4: old, e5: ''});
+  const o = protect(t, {living: new Set([plain, old])}); assert.deepEqual(o.renamed, {[old]: 'living-1'}); assert.deepEqual(o.raw.people.map(p => p.id), [plain, 'living-1']); assert.deepEqual(o.raw.people[0].parents, ['living-1']); assert.deepEqual(o.raw.config.settled, {abc123: plain, d4: 'living-1', e5: ''});
+  const w = createWork(); w.begin(t); assert.deepEqual(Object.values(w.compose().raw.config.settled), [plain, 'living-1', '']);
+});
+test('the last guard keeps the kind of a link only between people who have died', () => {
+  const g = guard({people: [{id: 'a', living: false, spouses: [{id: 'b', ended: true}, {id: 'c', wed: true}]}, {id: 'b', living: true, familyFirst: true, spouses: [{id: 'a', ended: true}]}, {id: 'c', living: false}, {id: 'k', living: false, parents: ['a', 'b'], via: {a: 'step', b: 'foster', z: 'step'}}, {id: 'm', living: true, parents: ['a'], via: {a: 'step'}}, {id: 'n', living: false, parents: ['a'], via: {a: 'adopted'}}]}, {now}).raw.people;
+  assert.deepEqual(g[0].spouses, [{id: 'b'}, {id: 'c', wed: true}]); assert.deepEqual(g[1].spouses, [{id: 'a'}]); assert.equal(g[1].familyFirst, true); assert.deepEqual(g[3].via, {a: 'step'}); assert.equal('via' in g[4], false); assert.equal('via' in g[5], false);
+});
