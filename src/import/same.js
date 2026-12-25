@@ -3,9 +3,12 @@
 import {yearSpan} from './dates.js';
 import {indexOf, breakLoops} from './family.js';
 import {personId} from './added.js';
+import {plainName} from './privacy.js';
 
 export const flat = s => String(s || '').normalize('NFD').replace(/(?<=\p{Script=Latin}\p{M}*)\p{M}+/gu, '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
 const hidden = p => /^(|living|private|unknown( .*)?|new person)$/.test(flat(p.name)), known = p => !hidden(p); export {known as named};
+// The name without what somebody wrote beside it: a saved tree has "Maren Lane" where the file has "Maren Lane (Half Sister)". A number joined to a word ("Ann2") tells people apart, so it stays
+const said = new WeakMap(), twoOf = p => { let n = said.get(p); if (!n) { const whole = flat(p.name); said.set(p, n = [(!/\p{L}\d/u.test(p.name) && flat(plainName(p.name))) || whole, whole]); } return n; }, called = p => twoOf(p)[0], written = p => twoOf(p)[1];
 const finite = s => { const y = yearSpan(s); return y && y.min > -Infinity && y.max < Infinity ? y : null; }, day = s => /^\d{1,2} [A-Z][a-z]+ \d{4}$/.test(s || '');
 const fits = (a, b) => !(a.sex !== b.sex && /[MF]/.test(a.sex) && /[MF]/.test(b.sex)) && ['birth', 'death'].every(k => { const x = yearSpan(a[k]), y = yearSpan(b[k]); return !x || !y || (x.min <= y.max + 1 && y.min <= x.max + 1); });
 const dated = (a, b) => ['birth', 'death'].some(k => { const x = finite(a[k]), y = finite(b[k]); return x && y && x.min <= y.max && y.min <= x.max; }), exact = (a, b) => (day(a.birth) && a.birth === b.birth) || (day(a.death) && a.death === b.death);
@@ -14,21 +17,21 @@ function close(a, b) { // one or two letters apart
   for (let i = 1; i <= a.length; i++) { const next = [i]; for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); row = next; } return row[b.length] <= 2;
 }
 // The same name; or one with a middle name more, or only the first name kept; or, with the same dates, a slip of the pen
-const alike = [(a, b) => flat(a.name) === flat(b.name), (a, b) => { const v = flat(a.name).split(' '), w = flat(b.name).split(' '), [s, l] = v.length < w.length ? [v, w] : [w, v]; return s[0] === l[0] && (s.length > 1 ? s.at(-1) === l.at(-1) && s.every(x => l.includes(x)) : a.living === true && v.length === 1); }, (a, b) => dated(a, b) && close(flat(a.name), flat(b.name))];
+const alike = [(a, b) => called(a) === called(b), (a, b) => { const v = called(a).split(' '), w = called(b).split(' '), [s, l] = v.length < w.length ? [v, w] : [w, v]; return s[0] === l[0] && (s.length > 1 ? s.at(-1) === l.at(-1) && s.every(x => l.includes(x)) : a.living === true && v.length === 1); }, (a, b) => dated(a, b) && close(called(a), called(b))];
 
 // A name that was put right: "Mabel Dunmore" and "Amabel Rose Dunmore". The first names have something in common
-const given = p => flat(p.name).split(' ').filter((w, i, a) => w.length > 2 && (a.length < 2 || (p.familyFirst ? i > 0 : i < a.length - 1))), related = (a, b, n = 3) => given(a).some(v => given(b).some(w => v.slice(0, n) === w.slice(0, n) || v.includes(w) || w.includes(v) || close(v, w)));
+const given = p => called(p).split(' ').filter((w, i, a) => w.length > 2 && (a.length < 2 || (p.familyFirst ? i > 0 : i < a.length - 1))), related = (a, b, n = 3) => given(a).some(v => given(b).some(w => v.slice(0, n) === w.slice(0, n) || v.includes(w) || w.includes(v) || close(v, w)));
 const sameYear = (a, b) => ['birth', 'death'].some(k => { const x = finite(a[k]), y = finite(b[k]); return x && y && x.max - x.min < 2 && y.max - y.min < 2 && x.min <= y.max && y.min <= x.max; });
 
-// The one person in a list who can be p. Of two with the same name, the one with the same dates
-const only = (p, l, ok) => { const q = l.filter(q => ok(p, q)); if (q.length < 2) return q[0]; const d = q.filter(q => dated(p, q)); return d.length === 1 ? d[0] : undefined; }, both = (p, P, Q, ok) => { const q = only(p, Q, ok); return q && only(q, P, (q, p) => ok(p, q)) === p ? q : undefined; };
+// The one person in a list who can be p. Of two with the same name, the one with the same dates, or with the same words beside the name. A living person may have lost those words, so there they prove nothing
+const only = (p, l, ok) => { const q = l.filter(q => ok(p, q)); if (q.length < 2) return q[0]; const d = q.filter(q => dated(p, q)); if (d.length === 1) return d[0]; const e = (d.length ? d : q).filter(q => p.living !== true && q.living !== true && written(p) === written(q)); return e.length === 1 ? e[0] : undefined; }, both = (p, P, Q, ok) => { const q = only(p, Q, ok); return q && only(q, P, (q, p) => ok(p, q)) === p ? q : undefined; };
 
 // Gives a Map from the ids in a to the ids in b.
 export function match(a, b) {
   const A = indexOf(a), B = indexOf(b), to = new Map(), from = new Map(), KIN = ['up', 'down', 'mates'], take = (p, q) => { to.set(p.id, q.id); from.set(q.id, p.id); todo.push(p.id); }, todo = [];
-  const group = l => { const m = new Map(); for (const p of l) if (known(p)) { const k = flat(p.name), g = m.get(k); g ? g.push(p) : m.set(k, [p]); } return m; }, GA = group(a), GB = group(b), pair = new Map();
+  const group = l => { const m = new Map(); for (const p of l) if (known(p)) { const k = called(p), g = m.get(k); g ? g.push(p) : m.set(k, [p]); } return m; }, GA = group(a), GB = group(b), pair = new Map();
   for (const [name, l] of GA) for (const p of l) { const q = both(p, l, GB.get(name) || [], fits); if (q) pair.set(p.id, q.id); } // the only two who can be each other
-  const differ = (p, q) => { const u = A.up(p.id).map(i => A.by.get(i)).filter(known), v = B.up(q.id).map(i => B.by.get(i)).filter(known); return u.length > 0 && v.length > 0 && !u.some(x => v.some(y => alike[0](x, y) || alike[1](x, y) || close(flat(x.name), flat(y.name)))); };
+  const differ = (p, q) => { const u = A.up(p.id).map(i => A.by.get(i)).filter(known), v = B.up(q.id).map(i => B.by.get(i)).filter(known); return u.length > 0 && v.length > 0 && !u.some(x => v.some(y => alike[0](x, y) || alike[1](x, y) || close(called(x), called(y)))); };
   // a name alone proves nothing: it takes the same dates as well, or the same person beside them
   for (const [i, j] of pair) { const p = A.by.get(i), q = B.by.get(j); if (!to.has(i) && (exact(p, q) || (dated(p, q) && !differ(p, q)) || KIN.some(k => A[k](i).some(o => pair.has(o) && B[k](j).includes(pair.get(o)))))) take(p, q); }
   // last of all, somebody whose name was put right. The same full birthday, or the same partner and the same child, and nobody else in that place. Twins share a birthday, so among children the first names must be nearly the same

@@ -115,3 +115,15 @@ test('a film of the family’s own never goes without a word', async () => {
 test('a tree of 5,000 meets its newer file quickly', () => {
   const line = Array.from({length: 5000}, (_, i) => ({id: 'p' + (i + 1), name: 'Ann' + (i % 70) + ' Moss' + (i % 40), sex: 'U', birth: i % 3 ? String(1500 + (i >> 4)) : '', death: '', parents: i ? ['p' + ((i >> 1) + 1)].filter(x => x !== 'p' + (i + 1)) : [], spouses: [], x: {}})), moved = line.map(p => ({...p, id: 'p' + (+p.id.slice(1) + 3), parents: p.parents.map(i => 'p' + (+i.slice(1) + 3))})), t0 = Date.now(), {to} = judge(line, moved); for (const [a, b] of to) assert.equal(+b.slice(1), +a.slice(1) + 3); assert.ok(to.size > 3000, String(to.size)); assert.ok(Date.now() - t0 < 4000);
 });
+test('a remark that was taken out of a name does not make somebody new', async () => {
+  const names = [['Maren /Lane/ (Half Sister)', 'Maren Lane'], ['Callum /Lane/ (Adopted)', 'Callum Lane'], ['Ivy /Marsh/ (Stepdaughter)', 'Ivy Marsh'], ['Bo /Lane/', 'Bo Lane']], read = () => ged([['T', 'Tom /Lane/', 'M', '1901', '1970'], ['A', 'Ada /Moss/', 'F', '1903', '1980'], ...names.map(([n], i) => ['K' + i, n, 'F', String(1950 + i), ''])], [['T', 'A', ...names.map((_, i) => 'K' + i)]]);
+  const w = make(await read()); w.set({people: [...w.s.people, ...names.map(([n], i) => ({...w.s.people.find(p => p.name.startsWith(n.split(' ')[0])), id: w.freshId(), name: 'Kit' + 'abcd'[i] + ' Lane', birth: '', parents: [w.s.people.find(p => p.name.startsWith(n.split(' ')[0])).id], spouses: [], x: {}}))]}, 'x');
+  const raw = w.compose().raw, c = change(raw); c.begin(await read()); const next = c.compose().raw, r = c.s.report; assert.deepEqual([r.gone, r.fresh, r.apart], [[], [], []]); assert.equal(next.people.length, 10);
+  names.forEach(([, n], i) => { assert.equal(idOf(next, n), idOf(raw, n), n); assert.deepEqual(next.people.find(p => p.name === 'Kit' + 'abcd'[i] + ' Lane').parents, [idOf(raw, n)]); });
+});
+test('two people with one name and another remark stay two people', () => {
+  const p = (id, name, o = {}) => ({id, name, sex: 'F', birth: '', death: '', parents: [], spouses: [], living: false, ...o}), up = [p('a', 'Tom Lane', {birth: '1 May 1901'})], kids = (x, living) => [p(x + 1, 'Maren Lane' + (living ? '' : ' (Adopted)'), {parents: ['a'], living}), p(x + 2, 'Maren Lane', {parents: ['a'], living})];
+  const to = match([...up, ...kids('k', false)], [...up, ...kids('q', false)]); assert.deepEqual([to.get('k1'), to.get('k2')], ['q1', 'q2']); // the dead keep their remarks
+  const not = match([...up, ...kids('k', true)], [...up, ...kids('q', false)]); assert.deepEqual([not.get('k1'), not.get('k2')], [undefined, undefined]); // nobody can tell which is which
+  for (const n of ['Maren (Bob) Lane', 'Maren Lane Hill', 'Marit Lane', 'Lane Maren', 'Maren Moss']) assert.equal(match([...up, p('k', 'Maren Lane', {parents: ['a'], living: true}), p('z', 'Maren Lane (Bob)', {parents: ['a']})], [...up, p('q', n, {parents: ['a']})]).get('z'), undefined, n);
+});
