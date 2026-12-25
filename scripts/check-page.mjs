@@ -23,13 +23,13 @@ try {
     tab.on('pageerror', e => note(e.message)); try { await tab.setViewport(size); await work(tab, note, open); } catch (e) { note(e.message); }
     await own.close(); console.log((wrong.some(w => w.startsWith(name + ':')) ? 'WRONG  ' : 'fine   ') + name);
   };
-  const look = tab => tab.evaluate(() => ({panel: document.querySelector('.ui').dataset.panel, mode: document.documentElement.dataset.mode, book: !!document.querySelector('.lb:not(.lb-out)')})), back = async tab => { await tab.evaluate(() => { setTimeout(() => history.back()); }); await nap(1500); return tab.url() === 'about:blank' ? null : look(tab); };
+  const look = tab => tab.evaluate(() => document.querySelector('.ui') && ({panel: document.querySelector('.ui').dataset.panel, mode: document.documentElement.dataset.mode, book: !!document.querySelector('.lb:not(.lb-out)')})), back = async tab => { await tab.evaluate(() => { setTimeout(() => history.back()); }); await nap(soft ? 5000 : 1500); /* drawing without a graphics card is slow */ return tab.url() === 'about:blank' ? null : look(tab); };
   await tryOut('the Back button', LOOKS[1][1], async (tab, note, open) => {
     await tab.goto('about:blank'); await open(page); if (!await tab.evaluate(() => __app.data.PEOPLE.length)) return;
     await tab.touchscreen.tap(195, 40); const card = () => tab.evaluate(() => { __app.ui.openPerson(__app.data.PEOPLE[0].id); });
     await card(); await nap(1000); if ((await look(tab)).panel !== 'person') return note('the card did not open'); let now = await back(tab); if (!now) return note('it left the page while a card was open'); if (now.panel) note('the card stayed open');
     for (const [what, start, shut] of [['the book', () => __app.ui.hasBook && __app.ui.openBook(), s => !s.book], ['the journeys', () => __app.ui.hasJourneys && __app.bus.setMode('journeys'), s => s.mode !== 'journeys'], ['the film', () => __app.engine && __app.bus.setMode('film'), s => s.mode !== 'film']]) { if (!await tab.evaluate(start).then(v => v !== false && v !== null)) continue; await nap(1500); if (shut(await look(tab))) continue; now = await back(tab); if (!now) return note('it left the page from ' + what); if (!shut(now)) note(what + ' stayed open'); }
-    await card(); await nap(1000); await tab.evaluate(() => __app.ui.close()); await nap(1000); if (await back(tab)) note('after closing a card with its own button, it took more than one press to leave');
+    await card(); await nap(1000); await tab.evaluate(() => __app.ui.close()); await nap(soft ? 4000 : 1000); if (await back(tab)) note('after closing a card with its own button, it took more than one press to leave');
   });
   await tryOut('saved by the browser, then opened', LOOKS[0][1], async (tab, note, open) => {
     let from = page; for (const n of [1, 2]) { // a copy of a copy must not pile up either
