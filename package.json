@@ -1,6 +1,6 @@
 {
   "name": "living-tree",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Turn your family tree into a living tree of light. One offline web page, made in your browser.",
   "private": true,
   "type": "module",

@@ -14,7 +14,7 @@ const first = new Map(); // each record as it was written. An older copy of this
 
 function skeleton() { // the page as it was sent, with the big script left out until it is needed
   try {
-    const c = document.documentElement.cloneNode(true); c.querySelector('#' + TAG)?.remove();
+    const c = document.documentElement.cloneNode(true); c.querySelector('#' + TAG)?.remove(); const b = c.querySelector('#boot'); if (b?.dataset.say) b.innerHTML = b.dataset.say; // a phone's file preview runs nothing, and shows only these words
     const live = [...document.scripts].filter(s => s.id !== TAG), copy = [...c.querySelectorAll('script')];
     if (live.length !== copy.length) return null;
     copy.forEach((s, i) => { s.textContent = '@@' + i + '@@'; });

@@ -40,12 +40,12 @@ export function createPanel(root, onGone, onRoom = () => {}) {
   el.addEventListener('focusin', e => { if (!sheet() || !half) return; if (e.target.matches('input')) snap(false); else if (tab && e.target !== scroll && scroll.contains(e.target)) { snap(false); e.target.scrollIntoView({block: 'nearest'}); } });
   scroll.addEventListener('keydown', e => { if (sheet() && half && (['PageDown', 'End'].includes(e.key) || e.target === scroll && ['ArrowDown', ' '].includes(e.key))) snap(false); });
   // A phone's keyboard lies over the page without saying so. The box being typed in moves up, and its answers stop where the keyboard starts.
-  const eye = window.visualViewport, lift = () => {
-    const t = document.activeElement, kb = innerHeight - eye.height * eye.scale, up = kb > 120 && scroll.contains(t) && t.matches('input'), set = (k, v) => v ? el.style.setProperty(k, Math.round(v) + 'px') : el.style.removeProperty(k); set('--kb', up && scroll.clientHeight); if (!up) return set('--room');
+  const full = {}, eye = window.visualViewport, lift = () => { // some browsers make the whole page shorter instead, so the tallest height seen at this width is kept
+    const t = document.activeElement, kb = (full[innerWidth] = Math.max(full[innerWidth] || 0, innerHeight)) - eye.height * eye.scale, up = kb > 120 && scroll.contains(t) && t.matches('input'), set = (k, v) => v ? el.style.setProperty(k, Math.round(v) + 'px') : el.style.removeProperty(k); set('--kb', up && scroll.clientHeight); if (!up) return set('--room');
     const top = el.offsetTop + scroll.offsetTop - scrollY, down = () => t.getBoundingClientRect().top - scroll.getBoundingClientRect().top; // where the sheet will be once it has slid up
     scroll.scrollTop += down() - Math.max(0, -top) - 28; set('--room', Math.max(120, eye.height - top - down() - t.offsetHeight - 18));
   };
-  if (eye) { eye.addEventListener('resize', lift); el.addEventListener('focusin', () => setTimeout(lift, 60)); }
+  if (eye) { lift(); eye.addEventListener('resize', lift); el.addEventListener('focusin', () => setTimeout(lift, 60)); }
   addEventListener('resize', () => { if (name) { snap(sheet() && half); room(); } });
   el.inert = true; root.append(el);
   return {el, open, close, tall: () => snap(false), half: () => { if (name && sheet()) { scroll.scrollTop = 0; snap(true); } }, get name() { return name; }};

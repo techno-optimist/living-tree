@@ -73,7 +73,7 @@ const CSS = `
 .st-count span{position:relative;display:block;height:1.3em;margin-top:.36em;font-size:clamp(30px,3.1vw,60px);line-height:1.2}.st-count em{position:absolute;left:0;top:0;white-space:nowrap;font-style:normal;opacity:0;transform:translateY(8px);transition:opacity .25s,transform 0s .25s}.st-count em.st-on{opacity:1;transform:none;transition:opacity .35s .3s,transform .7s .3s var(--ease)}
 .st-title{position:absolute;left:var(--side);top:50%;transform:translateY(-50%);width:min(42vw,1000px);opacity:0;visibility:hidden;transition:opacity .5s,visibility 0s .5s}.st-title.st-on{opacity:1;visibility:visible;transition:opacity 1.4s}
 .st-title>*{opacity:0}.st-title.st-on>*,.st-title:not(.st-on)>*{animation:st-rise 1.7s calc(.15s + var(--i,0)*.2s) cubic-bezier(.15,.7,.2,1) both}.st-title:not(.st-on)>*{animation-play-state:paused}.st-title p{--i:2}.st-picks{--i:3.4}
-.st-title h1{font-size:calc(var(--k,1)*clamp(66px,min(12vw,20.5vh),236px));line-height:.95;letter-spacing:-.018em;padding:0 .1em .2em 0;margin-bottom:-.06em}.st-title h1 span{display:block}.st-title h1 .st-the{font-style:italic;font-size:.44em;line-height:1;letter-spacing:0;padding-left:.12em;margin-bottom:.06em}
+.st-title h1{font-size:calc(var(--k,1)*clamp(66px,min(12vw,20.5vh),236px));line-height:.95;letter-spacing:-.018em;overflow-wrap:anywhere;padding:0 .1em .2em 0;margin-bottom:-.06em}.st-title h1 span{display:block}.st-title h1 .st-the{font-style:italic;font-size:.44em;line-height:1;letter-spacing:0;padding-left:.12em;margin-bottom:.06em}
 /* three words are three lines */
 @media (min-aspect-ratio:1/1){.st-title h1.st-three-up{font-size:calc(var(--k,1)*var(--m,.72)*clamp(66px,min(12vw,20.5vh),236px))}.st-title h1.st-deep{--m:.62}}
 .st-title.st-over{max-height:100%;overflow:auto;scrollbar-width:thin}
@@ -85,6 +85,7 @@ const CSS = `
 .st-end .st-three>:first-child{grid-column:1/-1}
 @media (max-height:700px) and (min-aspect-ratio:1/1){.st-title p{margin-bottom:.8em}.st-picks{gap:10px}.st-picks .st-big{min-height:64px;padding:10px 20px}}
 @media (max-width:1240px) and (min-aspect-ratio:1/1){.st-picks{grid-template-columns:1fr;gap:10px}.st-picks .st-big{min-height:62px;padding:8px 18px}.st-title{width:44vw}}
+@media (max-width:1240px) and (max-height:700px) and (min-aspect-ratio:1/1){.st-title h1:not(.st-three-up){font-size:calc(var(--k,1)*clamp(60px,min(12vw,15vh),110px))}}
 @media (max-aspect-ratio:1/1){
  .st{--low:29vh;--top:5vh;--side:22px}.st-card{bottom:max(7vh,58px)}.st-cap p{font-size:clamp(20px,5.300vw,34px);line-height:1.34}
  .st-pics{padding:46px 18px 8px;justify-content:center;gap:22px}.st-awake .st-tag.st-on{opacity:0}.st-pics::before{background:rgba(4,7,8,.72)}
@@ -97,10 +98,11 @@ const CSS = `
  .st-veil{background:linear-gradient(rgba(4,7,8,.82),rgba(4,7,8,0) 32%,rgba(4,7,8,0) 66%,rgba(4,7,8,.8))}
  .st-count{bottom:12vh}.st-quote p::before,.st-quote p::after{display:none}
 }
-@media (max-height:560px) and (min-aspect-ratio:1/1){.st-title{width:47vw}.st-title h1.st-wide{font-size:clamp(22px,min(4vw,8.4vh),40px)}.st-title h1:not(.st-wide){font-size:clamp(40px,min(6.7vw,15vh),70px)}.st-title h1{padding-bottom:.24em}.st-title h1 span,.st-title h1 .st-the{display:inline;font-size:1em;font-style:normal;padding:0}.st-title p{margin:0 0 .7em;font-size:19px;line-height:1.3}.st-picks{gap:8px}.st-picks .st-big{min-height:50px;padding:6px 14px}.st-picks .st-big{font-size:18.5px;line-height:1.12;padding:4px 14px}.st-big small{margin:1px 0 0;font-size:15.5px;line-height:1.15}.st-gold .st-i{width:36px;height:36px;margin-right:0}.st-gate h1{margin-top:0}.st-end{top:calc(50% - 62px);width:50vw}.st-end h2{font-size:clamp(28px,8.4vh,48px)}.st-end p{margin:0 0 .7em;font-size:19px}.st-end .st-big{white-space:nowrap;padding:6px 13px}.st-corner .st-btn span:not(.st-i){display:none}}
+@media (max-height:560px) and (min-aspect-ratio:1/1){.st-title{width:47vw}.st-title h1.st-wide{font-size:clamp(22px,min(4vw,8.4vh),40px)}.st-title h1:not(.st-wide){font-size:min(clamp(40px,min(6.7vw,15vh),70px),var(--k,1)*12vw)}.st-title h1{padding-bottom:.24em}.st-title h1 span,.st-title h1 .st-the{display:inline;font-size:1em;font-style:normal;padding:0}.st-title p{margin:0 0 .7em;font-size:19px;line-height:1.3}.st-picks{gap:8px}.st-picks .st-big{min-height:50px;padding:6px 14px}.st-picks .st-big{font-size:18.5px;line-height:1.12;padding:4px 14px}.st-big small{margin:1px 0 0;font-size:15.5px;line-height:1.15}.st-gold .st-i{width:36px;height:36px;margin-right:0}.st-gate h1{margin-top:0}.st-end{top:calc(50% - 62px);width:50vw}.st-end h2{font-size:clamp(28px,8.4vh,48px)}.st-end p{margin:0 0 .7em;font-size:19px}.st-end .st-big{white-space:nowrap;padding:6px 13px}.st-corner .st-btn span:not(.st-i){display:none}}
 @media (max-height:400px) and (min-aspect-ratio:1/1){.st-title h1.st-three-up{font-size:clamp(28px,min(4.500vw,11vh),44px)}.st-picks{gap:6px}.st-picks .st-big{min-height:44px;padding:2px 14px}}
 @media (max-height:600px) and (max-aspect-ratio:1/1){.st-title h1.st-three-up{font-size:calc(var(--k,1)*clamp(44px,14vw,130px))}}
 @media (max-height:560px) and (min-aspect-ratio:1/1){.st-card{bottom:46px}.st-card b{font-size:clamp(64px,22vh,96px)}.st-pic figcaption{margin:9px -12px 0;line-height:1.25}}
+@media (max-height:560px) and (min-aspect-ratio:1/1){.st-film:not(.st-done){--low:31vh}}
 @media (max-height:560px){.st-ticks button{height:50px}.st-cap p{font-size:20px}.st-btn{min-height:44px}.st-ctl{bottom:0}.st-gate{gap:10px;padding-bottom:14px}}
 @media (max-width:480px){.st-ctl{gap:2px}.st-tag{font-size:20px}.st-corner .st-btn span:not(.st-i){display:none}}
 @media (prefers-reduced-motion:reduce){.st-film .st-pics .st-pic{animation:none}.st-bar{transition:none}.st-card b,.st-card h2{transform:none;transition:none}.st-gate>*,.st-title>*,.st-end>*{animation-duration:.01s!important;animation-delay:0s!important}.st-print,.st-quote blockquote,.st-cap p,.st-tag{transition-duration:.01s!important}}

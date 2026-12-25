@@ -7,6 +7,7 @@ import {createSapling} from './maker/sapling.js';
 import {bring, brings, heart, living, yours, save, counts, problem} from './maker/steps.js';
 import {openFile, readTree} from './import/open.js';
 import * as store from './ui/store.js';
+import {isApplePhone} from './silent.js';
 
 const STEPS = [['Your family', bring], ['The heart', heart], ['The living', living], ['Make it yours', yours], ['Save it', save]];
 let open = null, held = null; // work is held while the page is open, so closing the maker by mistake loses nothing
@@ -53,7 +54,8 @@ export function openMaker(app = {}) {
   function side() { const s = work.s; root.dataset.step = ctx.step; undo.disabled = !work.canUndo; undo.title = work.canUndo ? 'Undo: ' + work.canUndo : ''; sapling.show(work.x, s.heart, ctx.step === 3 ? work.living : null); count.replaceChildren(...[counts(ctx)].flat().filter(Boolean)); }
   function draw(fresh) {
     if (!STEPS[ctx.step - 1] || (!work.s.people.length && ctx.step > 1)) ctx.step = 1; const was = [page.scrollTop, mid.scrollTop], a = document.activeElement, key = !fresh && page.contains(a) && (a.getAttribute('aria-label') || a.textContent || a.value); // opened guides and the place on the page are kept
-    const opened = fresh ? [] : [...page.querySelectorAll('details[open]>summary')].map(e => e.textContent.replace(/\d+/g, '')), have = work.s.people.length > 0; page.replaceChildren(STEPS[ctx.step - 1][1](ctx));
+    const opened = fresh ? [] : [...page.querySelectorAll('details[open]>summary')].map(e => e.textContent.replace(/\d+/g, '')), have = work.s.people.length > 0; page.replaceChildren(STEPS[ctx.step - 1][1](ctx)); if (isApplePhone() && ctx.step < 5) page.firstChild.querySelector('h2')?.after(h('p', {class: 'mk-hint'}, 'Save your tree before you reload or leave this page. An iPhone or iPad does not ask first.')); // it ignores beforeunload
+   
     nav.replaceChildren(...STEPS.map(([t], i) => h('li', null, h('button', {type: 'button', class: i + 1 < ctx.step || (have && i < 1) ? 'mk-lit' : '', disabled: !have && i > 0, 'aria-current': i + 1 === ctx.step ? 'step' : null, onclick: () => ctx.go(i + 1)}, h('i'), h('span', null, t)))));
     foot.hidden = !!ctx.reading || !have || ctx.step === 1; foot.replaceChildren(...[ctx.step > 1 && btn('Back', () => ctx.go(ctx.step - 1), {icon: 'back'}), ctx.step < 5 && btn('Next: ' + STEPS[ctx.step][0].toLowerCase(), () => ctx.go(ctx.step + 1), {gold: true})].filter(Boolean)); side();
     if (fresh) return top(); page.firstChild.style.animation = 'none'; for (const e of page.querySelectorAll('details>summary')) if (opened.includes(e.textContent.replace(/\d+/g, ''))) e.parentElement.open = true; page.scrollTop = was[0]; mid.scrollTop = was[1];

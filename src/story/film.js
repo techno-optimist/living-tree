@@ -40,7 +40,7 @@ export function createFilm(host, app) {
 
   // ---- the screen
   const portrait = () => host.clientWidth <= host.clientHeight;
-  const picture = () => { const H = host.clientHeight || innerHeight, W = host.clientWidth || innerWidth, p = portrait(), top = ended ? 0 : H * (p ? .05 : .06), low = ended && !p ? (H <= 700 ? 84 : 104) : H * (p ? .29 : .20); return { W, H, p, top, low, h: H - top - low }; };
+  const picture = () => { const H = host.clientHeight || innerHeight, W = host.clientWidth || innerWidth, p = portrait(), top = ended ? 0 : H * (p ? .05 : .06), low = ended && !p ? (H <= 700 ? 84 : 104) : H * (p ? .29 : H <= 560 ? .31 : .20); return { W, H, p, top, low, h: H - top - low }; };
   const frameFor = photo => { const s = picture(); engine.setInsets?.({ top: s.top + s.h * .14, bottom: s.low + s.h * .05, right: photo && !s.p ? (typeof photo === 'number' ? photo : s.W * .5) : 0 }); };
   // where the prints really begin, so no name on the tree ends up behind one
   const edge = el => { const s = picture(); return Math.min(s.W * .62, s.W - Math.min(...[...el.children].map(f => f.offsetLeft + el.offsetLeft)) + s.W * .02); };
@@ -61,7 +61,7 @@ export function createFilm(host, app) {
     listen(u.root, 'click', e => { if (e.target.closest('button')) return; const was = u.wasAwake; awake(); if (e.pointerType === 'mouse' || was) film.pause(); });
     listen(u.root, 'pointerdown', () => { u.wasAwake = u.root.classList.contains('st-awake'); }, true);
     listen(window, 'keydown', keys, true); listen(document, 'visibilitychange', () => { if (!document.hidden) keepAwake(); });
-    listen(window, 'resize', () => { if (ended) ui.fit?.(); else if (run && !mapUp) { frameFor(ui.photo); names(); } });
+    listen(window, 'resize', () => { if (ended) { clearTimeout(ui.turned); ui.turned = setTimeout(() => { if (ended && ui) { ui.fit?.(); engine.shot('overview', { duration: .9 }); } }, 300); } else if (run) { if (!mapUp) { frameFor(ui.photo); names(); } ui.size?.(); } });
     off.push(bus.on('sound', paintSound));
     show(u.root).classList.add('st-open'); u.root.focus({ preventScroll: true }); awake();
   }
@@ -145,12 +145,14 @@ export function createFilm(host, app) {
 
   // photographs: whole, never cropped, never larger than they can bear
   function hang(q, scene) {
-    engine.setOrbit(false); const s = picture(), list = q.ids.map(id => photos.get(id)), n = list.length, W = (s.p ? s.W - 44 - 22 * (n - 1) : s.W * (n > 1 ? .5 : .48) - s.W * .026 * (n - 1)) / n, H = s.h * (s.p ? .68 : .74);
-    const el = h('div', { class: 'st-pics' }, list.map(g => { const k = Math.min(H / g.h, W / g.w, s.H > 1300 ? 3.4 : 2.5); return h('figure', { class: 'st-pic', style: 'width:' + Math.round(g.w * k) + 'px' }, h('span', { class: 'st-print' }, h('img', { src: g.src, alt: tidy(g.caption), width: g.w, height: g.h, draggable: 'false' })), h('figcaption', null, curl(tidy((g.short || g.caption))))); }));
+    engine.setOrbit(false); const list = q.ids.map(id => photos.get(id)), n = list.length, el = h('div', { class: 'st-pics' }, list.map(g => h('figure', { class: 'st-pic' }, h('span', { class: 'st-print' }, h('img', { src: g.src, alt: tidy(g.caption), width: g.w, height: g.h, draggable: 'false' })), h('figcaption', null, curl(tidy((g.short || g.caption)))))));
+    scene.append(el); const size = () => { if (!el.isConnected) return; // worked out again when the phone is turned
+    el.style.alignItems = el.style.paddingTop = ''; const s = picture(), W = (s.p ? s.W - 44 - 22 * (n - 1) : s.W * (n > 1 ? .5 : .48) - s.W * .026 * (n - 1)) / n, H = s.h * (s.p ? .68 : .74);
+    list.forEach((g, i) => { el.children[i].style.width = Math.round(g.w * Math.min(H / g.h, W / g.w, s.H > 1300 ? 3.4 : 2.5)) + 'px'; });
     if (n > 1) { const same = Math.min(...list.map(g => Math.min(H / g.h, W / g.w, s.H > 1300 ? 3.4 : 2.5) * g.h)); [...el.children].forEach((f, k) => { f.style.width = Math.round(list[k].w * same / list[k].h) + 'px'; }); el.style.alignItems = 'flex-start'; el.style.paddingTop = Math.round(Math.max(s.p ? 60 : 40, (s.h - same) / 2 - 24)) + 'px'; }
-    scene.append(el);
     // a phone on its side is short: the prints give up a little height so that every caption can be read
     if (!s.p && s.H <= 560) for (let i = 0; i < 4; i++) { const box = el.getBoundingClientRect(), over = Math.max(...[...el.children].map(f => f.offsetTop + f.offsetHeight)) - box.height + 8, lift = n > 1 ? 0 : over * 2; if (over <= 0) break; const tall = Math.max(...[...el.children].map(f => f.firstChild.offsetHeight)), k = Math.max(.5, 1 - (lift || over) / tall); for (const f of el.children) f.style.width = Math.round(f.offsetWidth * k) + 'px'; }
+    }; ui.size = size; size();
     return show(el);
   }
 
