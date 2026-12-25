@@ -32,7 +32,8 @@ export async function createJourneys(host){
  const LANDS=[...[...lands].sort((a,b)=>b[1]-a[1]).slice(0,6).map(([c])=>countryOf(c)).filter(Boolean).map(c=>[c.name,c.lat,c.lon]),...SEAS.map(s=>[...s,'sea'])];
  // the side of the world to show first: where most of the lights and roads are
  const heartOf=()=>{const w=[...spots.map(g=>[g.n,Math.sqrt(g.people.length)]),...trips.flatMap(t=>[t.r.pos[0],t.r.pos.at(-1)].map(n=>[n,1.5]))],s=new V3();for(const[n,k]of w)s.addScaledVector(n,k);if(!w.length)return{lat:24,lon:-30,wide:90};if(s.length()<.15*w.reduce((a,b)=>a+b[1],0))s.copy(w.slice().sort((a,b)=>b[1]-a[1])[0][0]);const[lat,lon]=latlon(s.normalize());let far=0,all=0;for(const[n,k]of w){far+=Math.abs(turn((latlon(n)[1]-lon)*RAD))/RAD*k;all+=k}return{lat:clamp(lat*.8,-32,38),lon,wide:clamp(far/all*.9,10,48)}};
- const G=makeGlobe(low,births),U=G.U,camera=new THREE.PerspectiveCamera(34,1,.01,3000);
+ const gl=renderer.getContext(),MOST=Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),gl.getParameter(gl.MAX_TEXTURE_SIZE)); // the largest picture this device can draw
+ const G=makeGlobe(low,births,MOST<4096),U=G.U,camera=new THREE.PerspectiveCamera(34,1,.01,3000);
  const trips=DATA.journeys.map(j=>{const r=buildRoute(j,DATA.places);return{j,r,g:G.route(r),a:0}}),byId=new Map(trips.map(t=>[t.j.id,t])),view0=heartOf();U.uYear.value=NOW;
 
  const rt=new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType,samples:low?2:4,depthBuffer:false});const composer=new EffectComposer(renderer,rt);composer.addPass(new RenderPass(G.scene,camera));const bloom=new UnrealBloomPass(new THREE.Vector2(256,256),low?.30:.36,.50,.66);composer.addPass(bloom);
@@ -42,7 +43,7 @@ export async function createJourneys(host){
 
  // ---- size
  const view={w:1,h:1,k:1};let adapt=1;
- function resize(){const w=Math.max(1,host.clientWidth||innerWidth),h=Math.max(1,host.clientHeight||innerHeight);view.w=w;view.h=h;view.k=clamp(h/900,.72,1.9)*(w<=760?.86:1);const d=Math.min(devicePixelRatio||1,low?1.5:2)*adapt;renderer.setPixelRatio(d);renderer.setSize(w,h,false);composer.setPixelRatio(d);composer.setSize(w,h);const b=low?.36:.5;bloom.setSize(w*d*b,h*d*b);camera.fov=w<h?46:34;camera.aspect=w/h;U.uDpr.value=d*Math.max(1,Math.min(1.6,h/1000));U.uRes.value.set(w*d,h*d)}
+ function resize(){const w=Math.max(1,host.clientWidth||innerWidth),h=Math.max(1,host.clientHeight||innerHeight);view.w=w;view.h=h;view.k=clamp(h/900,.72,1.9)*(w<=760?.86:1);const d=Math.min(Math.min(devicePixelRatio||1,low?1.5:2)*adapt,MOST/w,MOST/h);renderer.setPixelRatio(d);renderer.setSize(w,h,false);composer.setPixelRatio(d);composer.setSize(w,h);const b=low?.36:.5;bloom.setSize(w*d*b,h*d*b);camera.fov=w<h?46:34;camera.aspect=w/h;U.uDpr.value=d*Math.max(1,Math.min(1.6,h/1000));U.uRes.value.set(w*d,h*d)}
  const ro=new ResizeObserver(()=>{if(live){resize();if(phase==='choose'&&!drag.on)goal.d=Math.min(goal.d,home())}});ro.observe(host);
 
  // ---- camera: a point on the globe, how far away, how tilted, which way it looks

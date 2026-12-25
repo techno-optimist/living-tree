@@ -59,8 +59,8 @@ export async function createEngine(host){
   void main(){vec3 c=texture2D(tDiffuse,vU).rgb;vec2 q=vU-.5;c*=1.-smoothstep(.10,.92,dot(q,q)*2.)*.52;float mx=max(c.r,max(c.g,c.b));c=tone(max(c,0.)*(mx/(mx+.0045))*1.18);c=mix(c*12.92,1.055*pow(max(c,vec3(.0031308)),vec3(1./2.4))-.055,step(.0031308,c));c+=(h(gl_FragCoord.xy*.00137+fract(uT*1.7))+h(gl_FragCoord.xy*.00171+.37+fract(uT*2.3))-1.)/255.;gl_FragColor=vec4(c*uFade,1.);}`});composer.addPass(last);
 
  // ---- size
- const view={w:1,h:1,inR:0,inB:0,inT:0};let level=Q.low?'low':'high',adapt=1,labels=null;
- function resize(){const w=Math.max(1,host.clientWidth||innerWidth),h=Math.max(1,host.clientHeight||innerHeight);view.w=w;view.h=h;const dpr=Math.min(devicePixelRatio||1,level==='low'?1.5:2)*adapt;renderer.setPixelRatio(dpr);renderer.setSize(w,h,false);composer.setPixelRatio(dpr);composer.setSize(w,h);const bs=level==='low'?.4:.5;bloom.setSize(w*dpr*bs,h*dpr*bs);camera.aspect=w/h;U.uDpr.value=dpr;U.uH.value=h*dpr;U.uPx.value=2*TAN/(h*Math.max(1,Math.min(dpr,1.5)));labels?.poke()}
+ const view={w:1,h:1,inR:0,inB:0,inT:0};let level=Q.low?'low':'high',adapt=1,labels=null;const G=renderer.getContext(),MOST=Math.min(G.getParameter(G.MAX_RENDERBUFFER_SIZE),G.getParameter(G.MAX_TEXTURE_SIZE)); // the largest picture this device can draw
+ function resize(){const w=Math.max(1,host.clientWidth||innerWidth),h=Math.max(1,host.clientHeight||innerHeight);view.w=w;view.h=h;const dpr=Math.min(Math.min(devicePixelRatio||1,level==='low'?1.5:2)*adapt,MOST/w,MOST/h);renderer.setPixelRatio(dpr);renderer.setSize(w,h,false);composer.setPixelRatio(dpr);composer.setSize(w,h);const bs=level==='low'?.4:.5;bloom.setSize(w*dpr*bs,h*dpr*bs);camera.aspect=w/h;U.uDpr.value=dpr;U.uH.value=h*dpr;U.uPx.value=2*TAN/(h*Math.max(1,Math.min(dpr,1.5)));labels?.poke()}
  function setQuality(q){level=q==='low'?'low':'high';world.group.snowfall.geometry.setDrawRange(0,level==='low'?420:Infinity);const s=level==='low'?2:4;for(const r of[composer.renderTarget1,composer.renderTarget2])if(r.samples!==s){r.samples=s;r.dispose()}resize()}
 
  // ---- who is lit

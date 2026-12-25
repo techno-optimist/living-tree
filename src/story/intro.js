@@ -21,7 +21,7 @@ const PLACES = (() => {
 const TONES = [[0, [255, 157, 74]], [.49, [255, 196, 107]], [.67, [255, 230, 180]], [.85, [222, 240, 222]], [1, [207, 238, 224]]];
 const tone = y => { const u = (y - FROM) / Math.max(1, NOW - FROM); let i = 1; while (i < TONES.length - 1 && u > TONES[i][0]) i++; const [a, A] = TONES[i - 1], [b, B] = TONES[i], t = Math.min(1, Math.max(0, (u - a) / (b - a))); return 'rgb(' + A.map((v, k) => Math.round(v + (B[k] - v) * t)) + ')'; };
 // the name of the tree, one word to a line, and smaller when it is long
-const heading = () => { const w = String(CONFIG.title || 'The Living Tree').trim().split(/\s+/), the = /^(the|our|my)$/i.test(w[0]) && w.length > 1 ? w.shift() : '', rows = w.length > 3 ? [w.join(' ')] : w, k = Math.max(.34, Math.min(1, 7.4 / Math.max(...w.map(x => [...x].length)), w.length > 3 ? 12 / w.join(' ').length + .18 : 1)); return h('h1', { class: 'st-fell st-ray' + (w.length > 3 ? ' st-wide' : '') + (rows.slice(0, -1).some(x => /Q/.test(x)) ? ' st-deep' : ''), style: '--k:' + k.toFixed(3) }, the && h('span', { class: 'st-the' }, the), the && ' ', rows.flatMap((x, i) => [i ? ' ' : '', h('span', null, x)])); };
+const heading = () => { const w = String(CONFIG.title || 'The Living Tree').trim().split(/\s+/), the = /^(the|our|my)$/i.test(w[0]) && w.length > 1 ? w.shift() : '', rows = w.length > 3 ? [w.join(' ')] : w, k = Math.max(.34, Math.min(1, 7.4 / Math.max(...w.map(x => [...x].length)), w.length > 3 ? 12 / w.join(' ').length + .18 : 1)); return h('h1', { class: 'st-fell st-ray' + (w.length > 3 ? ' st-wide' : '') + (rows.slice(0, -1).some(x => /Q/.test(x)) ? ' st-deep' : '') + (rows.length > 2 ? ' st-three-up' : ''), style: '--k:' + k.toFixed(3) }, the && h('span', { class: 'st-the' }, the), the && ' ', rows.flatMap((x, i) => [i ? ' ' : '', h('span', null, x)])); };
 
 // One ember, drawn by hand, with a few sparks. It becomes the first light of the tree.
 function makeEmber(canvas) {
@@ -77,7 +77,8 @@ export function createIntro(host, app) {
   engine.setInteractive(false); engine.setLabels('none'); engine.setOrbit(false); engine.setYear(LIT); engine.setInsets?.({ top: 0, bottom: 0, right: 0 }); engine.flyTo(FIRST, { duration: 0, close: true });
   const life = new Run((_, dt) => { if (!ember.draw(dt, calm) && canvas.isConnected) canvas.remove(); });
   life.go(async R => { await R.wait(1.2); if (state === 'gate') engine.pause(); });
-  const resize = () => { if (canvas.isConnected) ember.fitTo(); if (state === 'gate') { engine.flyTo(FIRST, { duration: 0, close: true }); return; } engine.setInsets?.(insets()); if (state === 'title') engine.shot('overview', { duration: .5 }); };
+  const fits = () => { title.classList.remove('st-over'); title.classList.toggle('st-over', title.offsetHeight > (host.clientHeight || innerHeight)); }; // a title too tall for the screen can be scrolled
+  const resize = () => { fits(); if (canvas.isConnected) ember.fitTo(); if (state === 'gate') { engine.flyTo(FIRST, { duration: 0, close: true }); return; } engine.setInsets?.(insets()); if (state === 'title') engine.shot('overview', { duration: .5 }); };
   const key = e => {
     if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
     if (state === 'gate' && (e.key === 'Enter' || e.key === ' ') && document.activeElement !== skip) { e.preventDefault(); begin(); }
@@ -110,7 +111,7 @@ export function createIntro(host, app) {
     if (state === 'title' || state === 'left') return; const cold = state === 'gate'; state = 'title'; run?.end(); run = null; if (quick) engine.setCalm?.(false);
     root.classList.add('st-lit'); gate.classList.add('st-gone'); gate.inert = true; ember.die(); count.classList.remove('st-on'); skip.remove();
     if (quick) { endRise?.(); if (cold) engine.resume(); engine.setYear(NOW); engine.setInsets?.(insets()); engine.shot('overview', { duration: 1.8 }); }
-    sound.setMood('trunk'); engine.setOrbit(true); show(veil); show(title); story.focus({ preventScroll: true, focusVisible: false });
+    sound.setMood('trunk'); engine.setOrbit(true); fits(); show(veil); show(title); story.focus({ preventScroll: true, focusVisible: false });
   }
 
   function leave(mode) {

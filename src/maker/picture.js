@@ -1,7 +1,10 @@
 // Photos: made smaller here in the browser. Each one is drawn again from scratch, so the place, time and camera hidden in the file do not come along.
 import {h, box, btn} from './parts.js';
 const BAD = 'This browser cannot open that picture. If it came from an iPhone it may be a HEIC file: open it, save or export it as JPEG, then choose it again.';
+// Some browsers are set to hand a page false pictures. A few known colours, painted and read back, show it; a little noise is fine.
+let honest; export const canPaint = () => honest ??= (() => { try { const c = document.createElement('canvas'), g = c.getContext('2d', {willReadFrequently: true}), T = [[230, 40, 40], [40, 200, 70], [50, 70, 220], [240, 230, 200]]; c.width = c.height = 32; T.forEach((t, i) => { g.fillStyle = 'rgb(' + t + ')'; g.fillRect(i % 2 * 16, (i >> 1) * 16, 16, 16); }); return T.every((t, i) => { const d = g.getImageData(i % 2 * 16 + 4, (i >> 1) * 16 + 4, 8, 8).data; let off = 0; d.forEach((v, k) => { off += Math.abs(v - (k % 4 < 3 ? t[k % 4] : 255)); }); return off / d.length < 12; }); } catch { return false; } })();
 async function open(file) {
+  if (!canPaint()) throw new Error('This browser is set to hide pictures from pages, so the photo cannot be added. Allow it for this page, or use another browser.');
   if (/svg|pdf/i.test(file.type) || (file.type && !/^image\//.test(file.type))) throw new Error('That file is not a photo. Please choose a JPEG or PNG picture.');
   try { return await createImageBitmap(file, {imageOrientation: 'from-image'}); } catch { /* try the older way */ }
   const u = URL.createObjectURL(file); try { const i = new Image(); i.src = u; await i.decode(); return i; } catch { throw new Error(BAD); } finally { setTimeout(() => URL.revokeObjectURL(u), 1000); }
@@ -24,6 +27,6 @@ export async function portrait(root, file, name) {
     for (const t of ['pointerup', 'pointercancel']) c.addEventListener(t, e => { hold.delete(e.pointerId); spread = apart(); });
     c.addEventListener('wheel', e => { e.preventDefault(); zoom = Math.max(1, Math.min(5, zoom * Math.exp(-e.deltaY / 500))); range.value = zoom; draw(); }, {passive: false});
     c.addEventListener('keydown', e => { const d = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[e.key]; if (!d) return; e.preventDefault(); const s = 14 / (base * zoom); x += d[0] * s; y += d[1] * s; draw(); });
-    const end = v => { shut(); pic.close?.(); ok(v); }, shut = box(root, 'Put the face in the frame', [h('p', {class: 'mk-mute'}, 'Drag the photo to move it. Slide to come closer.'), c, h('label', {class: 'mk-field'}, h('span', null, 'Closer'), range), h('div', {class: 'mk-acts'}, btn('Use this photo', () => end(paint(pic, CW, CH, ...view(), .86)), {gold: true}), btn('Cancel', () => end(null)))], () => end(null)); draw();
+    const end = v => { shut(); pic.close?.(); ok(v); }, shut = box(root, 'Put the face in the frame', [h('p', {class: 'mk-mute'}, 'Drag the photo to move it. Slide to come closer.'), c, h('label', {class: 'mk-field'}, h('span', null, 'Closer'), range), h('div', {class: 'mk-acts mk-stay'}, btn('Use this photo', () => end(paint(pic, CW, CH, ...view(), .86)), {gold: true}), btn('Cancel', () => end(null)))], () => end(null)); draw();
   });
 }
