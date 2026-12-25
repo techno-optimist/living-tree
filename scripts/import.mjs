@@ -31,7 +31,7 @@ const bytes = fs.readFileSync(from), t = await openFile({name: path.basename(fro
 const work = createWork(); work.begin(t); const s = {mode, notes: !!o.notes}; if (o.all) s.scope = 'all';
 if (o.heart) { const plain = x => x.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim(), found = t.people.filter(p => plain(p.name) === plain(o.heart)); if (found.length !== 1) stop(found.length ? found.length + ' people are called ' + o.heart + '. Leave out --heart, then set config.heart in tree.json by hand.' : 'Nobody in the file is called ' + o.heart); s.heart = [found[0].id, ...work.x.mates(found[0].id).slice(0, 1)]; }
 work.set(s, 'choices'); let made = work.compose(); const named = mode !== 'names' && made.titles.length > 0; if (named) { work.set({title: null, family: null, bookTitle: ''}, 'names'); made = work.compose(); } // the title in the file may be somebody's name
-const hid = mode !== 'names' && t.title && work.keeper.speaks(t.title), {raw} = made, by = new Map(raw.people.map(p => [p.id, p.name])), some = l => l.slice(0, 12).join(', ') + (l.length > 12 ? ' and ' + (l.length - 12) + ' more' : ''), living = raw.people.filter(p => p.living).length, out = t.people.length - raw.people.length;
+const hid = mode !== 'names' && t.title && (work.keeper.speaks(t.title) || work.keeper.calls(t.title) === 'sure'), {raw} = made, by = new Map(raw.people.map(p => [p.id, p.name])), some = l => l.slice(0, 12).join(', ') + (l.length > 12 ? ' and ' + (l.length - 12) + ' more' : ''), living = raw.people.filter(p => p.living).length, out = t.people.length - raw.people.length;
 fs.mkdirSync(path.dirname(path.resolve(to)), {recursive: true}); fs.writeFileSync(to, JSON.stringify(raw, null, 1) + '\n');
 
 console.log(raw.people.length + (raw.people.length === 1 ? ' person' : ' people') + ' written to ' + to + '. ' + living + ' of them may be living' + (living ? ', so only ' + {names: 'their names', first: 'their first names', living: 'their places in the family'}[mode] + ' and links were kept.' : '.'));
@@ -39,6 +39,7 @@ console.log('At the heart: ' + (raw.config.heart.map(i => raw.people.find(p => p
 if (out) console.log(out + (out === 1 ? ' person was' : ' people were') + ' left out' + (raw.people.length >= MOST ? ', because a tree holds at most ' + MOST + '.' : ', because they are not joined to the heart: ' + some(t.people.filter(p => !work.shown.has(p.id)).map(p => p.name)) + '. Add --all to keep them.'));
 if (named || hid) console.log('The name of the tree in your file held the name of someone who may be living, so a plain one was chosen: ' + raw.config.title + '.');
 if (made.words.length) console.log('Sentences about people who may be living were taken out of the stories of: ' + some(made.words.map(i => by.get(i))) + '.');
+if (made.tidy.length) console.log('Something that looked like an address, a phone number or another private number was taken out of the stories of: ' + some(made.tidy.map(i => by.get(i))) + '.');
 if (made.cut.length) console.log('These stories were too long, so only the first part is in the tree: ' + some(made.cut.map(i => by.get(i))) + '.');
 if (made.film === 'all') console.log('The film words and recordings in your file are not in this new one, so keep the old file too.');
 for (const p of t.problems) console.log('Note: ' + p.text + ' (' + p.count + ')');
