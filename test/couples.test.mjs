@@ -17,6 +17,11 @@ test('a family can say that a couple married, when, that they parted, or that th
   assert.doesNotMatch(JSON.stringify(saved(w)), /1931|"was"/); w.wed('new-4', 'new-5', 'wed'); both({married: '1931', wed: true}); w.wed('new-4', 'new-5', 'wed', ''); both({wed: true}); w.undo(); both({married: '1931', wed: true}); // a wrong touch loses no day
   assert.deepEqual(of(saved(change(saved(w))), 'Sid Marlow').spouses, [{id: 'new-5', married: '1931', wed: true}]);
 });
+test('two parents of one child are asked about, and nothing is written until the family answers', () => {
+  const pair = via => typedIn([P('new-1', 'Greta Ashlock', 'F', {parents: ['new-2', 'new-3'], ...(via && {via})}), P('new-2', 'Josef Ashlock', 'M'), P('new-3', 'Anna Ashlock', 'F')]), w = pair(); assert.deepEqual([w.partners('new-2'), w.partners('new-3'), w.tied('new-2', 'new-3')], [['new-3'], ['new-2'], false]); assert.deepEqual(of(saved(w), 'Josef Ashlock').spouses, []);
+  w.wed('new-2', 'new-3', 'wed', '1928'); assert.equal(w.tied('new-3', 'new-2'), true); assert.deepEqual([of(saved(w), 'Josef Ashlock').spouses, of(saved(w), 'Anna Ashlock').spouses], [[{id: 'new-3', married: '1928', wed: true}], [{id: 'new-2', married: '1928', wed: true}]]);
+  for (const k of ['step', 'foster', 'guardian']) assert.deepEqual([pair({'new-3': k}).partners('new-2'), pair({'new-3': k}).partners('new-3')], [[], []], k); assert.deepEqual(four().partners('new-5'), ['new-4']); assert.deepEqual(w.partners('new-1'), []); // the link may stand on one side only
+});
 test('nothing said about a couple is written when one of them may be living', () => {
   const w = four(); w.wed('new-2', 'new-3', 'ended', '1961'); assert.doesNotMatch(JSON.stringify(saved(w)), /1961|ended|"wed"/); w.wed('new-4', 'new-5', 'ended', '1931'); w.set({over: {'new-5': 'living'}}, 'x'); assert.doesNotMatch(JSON.stringify(saved(w)), /1931|ended|"wed"/);
 });

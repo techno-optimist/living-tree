@@ -134,6 +134,9 @@ export function createWork() {
     forget(gone) {
       const out = takenOut(gone), clean = v => v.capsule.some(n => out(n.id)) || gone.some(i => !/^added-/.test(i) && !v.shut.includes(i)) ? {...v, capsule: v.capsule.filter(n => !out(n.id)), shut: [...new Set([...v.shut, ...gone.filter(i => !/^added-/.test(i))])]} : v; s = clean(s); for (const p of past) p.s = clean(p.s);
     },
+    // Everyone who stands beside somebody: written down as a partner (tied), or the other parent of a child. A step, foster or guardian home says nothing about the two
+    tied: (a, b) => [[a, b], [b, a]].some(([p, q]) => work.person(p)?.spouses.some(s => s.id === q)),
+    partners: id => { const shared = i => work.x.down(id).some(k => { const c = work.person(k); return c.parents.includes(i) && ![id, i].some(q => /^(step|foster|guardian)$/.test(c.via?.[q])); }); return [...new Set([...work.person(id).spouses.map(s => s.id).filter(work.person), ...work.x.mates(id).filter(i => work.tied(id, i) || shared(i))])]; },
     // What is known of two partners: '' (nothing), 'wed', 'ended' or 'not'. A day and a place that were there wait in "was" (only here, never written), so a wrong touch loses nothing
     tie: (a, b) => tie(work.x, a, b), bond: (a, b) => bondOf(work.tie(a, b)),
     wed(a, b, how, married) {
