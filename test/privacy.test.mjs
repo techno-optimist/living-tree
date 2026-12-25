@@ -6,6 +6,7 @@ import {parseGedcom} from '../src/import/gedcom.js';
 import {findLiving, protect, scrub, nameFinder, guard, plainName, livingName, storyKeeper} from '../src/import/privacy.js';
 import {readTree} from '../src/import/open.js';
 import {createWork} from '../src/maker/work.js';
+import {hash} from '../src/import/added.js';
 
 const now = 2026, P = (id, o = {}) => ({id, name: id, sex: 'U', birth: '', death: '', burial: '', parents: [], spouses: [], sources: [], conflicts: [], x: {}, ...o});
 const live = (list, o) => [...findLiving(list, {now, ...o})].sort();
@@ -130,7 +131,7 @@ test('first names only: the last name is never the one that stays', () => {
 test('added ids that say nothing are kept, older ones with a name in them are renamed', () => {
   const plain = 'added-k3j9x2m4q8zt', old = 'added-tess-moss-4k2j9x', t = readTree({config: {made: 1, settled: {abc123: plain, d4: old, e5: 'gone', 'added-tess': 'x', f6: 5}}, people: [{id: plain, name: 'Bo Moss', living: true, parents: [old]}, {id: old, name: 'Tess Moss', living: true}]}); assert.deepEqual(t.config.settled, {abc123: plain, d4: old, e5: ''});
   const o = protect(t, {living: new Set([plain, old])}); assert.deepEqual(o.renamed, {[old]: 'living-1'}); assert.deepEqual(o.raw.people.map(p => p.id), [plain, 'living-1']); assert.deepEqual(o.raw.people[0].parents, ['living-1']); assert.deepEqual(o.raw.config.settled, {abc123: plain, d4: 'living-1', e5: ''});
-  const w = createWork(); w.begin(t); assert.deepEqual(Object.values(w.compose().raw.config.settled), [plain, 'living-1', '']);
+  const w = createWork(); w.begin(t); const {settled} = w.compose().raw.config, now = settled.d4; assert.match(now, /^added-[a-z0-9]{12,}$/); assert.deepEqual(settled, {abc123: plain, d4: now, e5: '', [hash(old)]: now}); // the maker gives them an id that is never used again
 });
 test('the last guard keeps the kind of a link only between people who have died', () => {
   const g = guard({people: [{id: 'a', living: false, spouses: [{id: 'b', ended: true}, {id: 'c', wed: true}]}, {id: 'b', living: true, familyFirst: true, spouses: [{id: 'a', ended: true}]}, {id: 'c', living: false}, {id: 'k', living: false, parents: ['a', 'b'], via: {a: 'step', b: 'foster', z: 'step'}}, {id: 'm', living: true, parents: ['a'], via: {a: 'step'}}, {id: 'n', living: false, parents: ['a'], via: {a: 'adopted'}}]}, {now}).raw.people;

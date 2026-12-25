@@ -1,11 +1,48 @@
 // What the maker is holding: the family, the choices, and every step back. Nothing here is written to disk or sent anywhere.
-import {findLiving, protect, livingName, plainName, storyKeeper} from '../import/privacy.js';
+import {findLiving, protect, livingName, plainName, storyKeeper, PLAIN_ID, YEARS} from '../import/privacy.js';
 import {indexOf, joined, nearest, onlyThese, suggestHearts} from '../import/family.js';
+import {match, judge, keepIds, rename, renameIn, bring, extra} from '../import/same.js';
+import {hash, addedId, personId} from '../import/added.js';
+import {yearSpan} from '../import/dates.js';
 
 export const MOST = 5000; // more lights than this and most computers grow slow
-const fresh = () => ({base: null, people: [], heart: [], scope: 'joined', mode: 'names', over: {}, notes: false, noNote: {}, keepPhotos: false, title: null, family: null, to: '', line: '', dedPhoto: '', bookTitle: '', portraits: {}, gallery: [], book: [], n: 1});
+// out: people taken out by hand. known: how others stood beside them. Both are only used to recognise names, and are never written.
+// capsule: notes for the time capsule. settled: what became of people whom visitors added (see docs/data-format.md). report: what came along from the tree before
+const fresh = () => ({base: null, people: [], heart: [], scope: 'joined', mode: 'names', over: {}, notes: false, noNote: {}, keepPhotos: false, title: null, family: null, to: '', line: '', dedPhoto: '', bookTitle: '', portraits: {}, gallery: [], book: [], n: 1, out: [], known: [], capsule: [], noCapsule: false, settled: {}, own: false, had: {}, was: null, report: null});
 const tidyFamily = t => { t = String(t || '').replace(/\s+tree$/i, '').trim(); return !t ? null : /^\S+ family$/i.test(t) && !/^(the|our|my) /i.test(t) ? 'The ' + t.replace(/family$/i, 'family') : t; };
+const byHand = p => !/^p\d+$/.test(p.id); // a family file only makes ids like these. The others were added by somebody
+// Sentences the import writes from the records. A newer file brings its own
+const MADE = /^(Also recorded as|Christened\b|Baptized\b|Work in the records:|Left home\b|Left [^.]*\.$|Arrived\b|Became a citizen\b|The records also name)/;
+function typed(old, now) { // the story somebody wrote by hand, without what the newer file says itself
+  const note = String(now.x?.note || ''), facts = new Set(now.x?.facts || []), kept = []; let noted = false; for (let t of String(old || '').split(/\n{2,}/)) { for (const f of facts) t = t.replace(f, () => ''); t = t.trim(); if (!t || MADE.test(t)) continue; if (note.includes(t)) noted = true; else kept.push(t); } return {bio: kept.join('\n\n'), noted};
+}
+// Was this title or family name worked out from the names at the heart, and not typed by anybody?
+function worked(c, hearts) {
+  const ends = new Set(hearts.flatMap(p => { const w = plainName(p.name).replace(/[,\s]+(jr|sr|i{2,3}|iv)\.?$/i, '').split(' '); return w.slice(1).flatMap((_, i) => [w.slice(i + 1).join(' '), w.slice(0, i + 1).join(' ')]); })), t = /^The (.+) Tree$/.exec(c.title || ''), f = /^The (.+) family$/.exec(c.family || '');
+  return {title: c.title === 'Our Living Tree' || !!(t && ends.has(t[1])), family: c.family === 'Our family' || !!(f && f[1].split(' and ').every(x => ends.has(x)))};
+}
 const newId = () => { let s = ''; for (let i = 0; i < 12; i++) s += (Math.random() * 36 | 0).toString(36); return 'tree-' + s; };
+
+function without(s, id, living, x) {
+  const p = x.by.get(id), mates = x.mates(id).filter(i => !p.spouses.some(m => m.id === i)).map(i => ({id: i})), near = [...x.down(id), ...x.mates(id)].map(i => x.by.get(i));
+  return {people: s.people.filter(q => q.id !== id).map(q => q.parents.includes(id) || q.spouses.some(m => m.id === id) ? {...q, parents: q.parents.filter(i => i !== id), spouses: q.spouses.filter(m => m.id !== id)} : q), out: [...s.out, {...p, spouses: [...p.spouses, ...mates], ...(living.has(id) && {living: true})}], known: [...s.known, ...near.map(q => living.has(q.id) ? {...q, living: true} : q)]};
+}
+// A newer file of the same family. Everyone who was there keeps their id, so words, photos and people added by relatives stay with the right person.
+function renew(old, base, wasLiving, patch) {
+  const before = [...old.people, ...old.out.filter(p => !old.people.some(q => q.id === p.id))], to = match(before, base.people), was = new Map(old.people.map(p => [p.id, p])), {ids, people: read} = keepIds(base.people, to), now = new Set(read.map(p => p.id)), names = l => l.map(p => p.name);
+  // somebody typed by hand keeps what was typed, where the newer file says nothing
+  const list = read.map(p => { const q = was.get(p.id); if (!q || !byHand(q) || wasLiving.has(p.id)) return p; const more = Object.fromEntries(['birth', 'birthPlace', 'death', 'deathPlace', 'burial'].filter(k => !p[k] && q[k]).map(k => [k, q[k]])); return p.x?.says ? p : {...p, ...more, x: {...p.x, dead: true}}; });
+  const missing = old.people.filter(p => !now.has(p.id)), mark = p => wasLiving.has(p.id) ? {...p, living: true} : {...p, living: false, x: {...p.x, dead: true}}, r = bring(list, old.people, new Map([...now].map(i => [i, i])), missing.filter(byHand).map(mark)); let {people} = r;
+  // what was decided about the living stays, unless the newer file has a clear record. Never the other way round
+  const over = Object.fromEntries(Object.entries(old.over).filter(([i]) => now.has(i) || r.people.some(p => p.id === i))), line = new Date().getFullYear() - YEARS, next = findLiving(people, {over}), died = [], alive = [], stories = []; let noted = false;
+  for (const p of people) { if (!was.has(p.id) || !now.has(p.id) || Object.hasOwn(over, p.id)) continue; const a = wasLiving.has(p.id), b = next.has(p.id); if (a && !b) { if (yearSpan(p.death)) died.push(p.name); else if (!(yearSpan(p.birth)?.max < line)) over[p.id] = 'living'; } else if (!a && b) alive.push(p.name); }
+  people = people.map(p => { const q = now.has(p.id) && was.get(p.id); if (!q?.bio) return p; const t = typed(q.bio, p); noted ||= t.noted; if (!t.bio) return p; stories.push(p.name); return {...p, bio: t.bio, living: p.living}; });
+  let s = {people, out: old.out.filter(p => !now.has(p.id)), known: [...old.known, ...old.out, ...missing.map(p => wasLiving.has(p.id) ? {...p, living: true} : p)]}; const again = []; for (const p of old.out) if (now.has(p.id) && !again.includes(p.name)) { again.push(p.name); s = {...s, ...without(s, p.id, new Set([p.id, ...next]), indexOf(s.people))}; }
+  const here = new Set(s.people.map(p => p.id)), heart = old.heart.filter(i => here.has(i)); for (const k of ['title', 'family', 'to', 'line', 'dedPhoto', 'bookTitle', 'book', 'mode', 'was', 'capsule', 'noCapsule', 'settled', 'own', 'had', 'keepPhotos']) patch[k] = old[k];
+  patch = {...patch, ...s, over, gallery: old.gallery.map(g => ({...g, people: g.people.filter(i => here.has(i))})), portraits: Object.fromEntries(Object.entries(old.portraits).filter(([i]) => here.has(i)))};
+  patch.report = {same: true, kept: names(r.joined), apart: names(r.rest), apartIds: r.rest.map(p => p.id), gone: names(missing.filter(p => !byHand(p))), fresh: names(s.people.filter(p => !was.has(p.id) && now.has(p.id))), again, died, alive, stories, noted, notes: old.capsule.length};
+  return {patch, first: ids.get(base.first) || base.first, heart: heart.length === old.heart.length ? heart : []};
+}
 
 export function createWork() {
   const changed = quiet => work.changed(quiet);
@@ -22,28 +59,57 @@ export function createWork() {
     get linked() { return keep('linked', [s.people, s.heart], () => joined(work.x, s.heart)); },
     get shown() { return keep('shown', [s.people, s.heart, s.scope], () => { const all = s.scope === 'joined' ? work.linked : new Set(s.people.map(p => p.id)); if (all.size <= MOST) return all; const near = nearest(work.x, s.heart, MOST); if (s.scope !== 'joined') for (const i of all) { if (near.size >= MOST) break; near.add(i); } return near; }); },
     get alive() { return keep('alive', [work.shown, work.living], () => [...work.shown].filter(i => work.living.has(i)).length); },
-    get keeper() { return keep('keeper', [s.people, work.living], () => storyKeeper(s.people, work.living)); }, // what may be told of somebody's notes
+    get others() { return keep('others', [s.out, s.known], () => [...s.out, ...s.known]); },
+    get keeper() { return keep('keeper', [s.people, work.living, work.others], () => storyKeeper(s.people, work.living, {known: work.others})); }, // what may be told of somebody's notes
     person: id => work.x.by.get(id), nameOf: id => { const p = work.person(id); return !p ? '' : p.name; },
     get auto() { // a title and a family name to start from. Never the last name of a living person when names are being kept back.
-      const last = id => { const p = work.person(id); if (!p || p.name === 'Unknown' || (work.living.has(id) && s.mode !== 'names')) return ''; if (p.x?.surname) return p.x.surname; const w = plainName(p.name).replace(/[,\s]+(jr|sr|i{2,3}|iv)\.?$/i, '').split(' '); return w.length > 1 ? w.at(-1) : ''; };
-      const names = [...new Set(s.heart.map(last).filter(Boolean))]; return {title: names[0] ? 'The ' + names[0] + ' Tree' : 'Our Living Tree', family: names.length ? 'The ' + names.join(' and ') + ' family' : 'Our family'};
+      const same = s.was && s.was.heart.length === s.heart.length && s.heart.every(i => s.was.heart.includes(i)) && (s.mode === 'names' || !s.heart.some(i => work.living.has(i))), last = id => { const p = work.person(id); if (!p || p.name === 'Unknown' || (work.living.has(id) && s.mode !== 'names')) return ''; if (p.x?.surname) return p.x.surname; const w = plainName(p.name).replace(/[,\s]+(jr|sr|i{2,3}|iv)\.?$/i, '').split(' '); return w.length > 1 ? (p.familyFirst ? w[0] : w.at(-1)) : ''; };
+      const names = [...new Set(s.heart.map(last).filter(Boolean))], file = tidyFamily(s.base?.title), told = file && (s.mode === 'names' || !work.keeper.speaks(file)) ? file : ''; // some files are named after a person
+      return {title: (same && s.was.title) || (names[0] ? 'The ' + names[0] + ' Tree' : 'Our Living Tree'), family: (same && s.was.family) || told || (names.length ? 'The ' + names.join(' and ') + ' family' : 'Our family')};
     },
-    begin(base, label = 'opening a file', extra = {}) { // a new family. What was already made (words, photos) comes along when the same people are in it
-      const c = base.config || {}, old = s, list = base.people, x = indexOf(list), living = findLiving(list, {trust: base.trust}), hints = suggestHearts(list, {first: base.first, living, x}), patch = {...fresh(), ...extra, base, people: list, scope: base.kind === 'gedcom' ? 'joined' : 'all', title: c.title && !c.sample ? c.title : null, family: c.family && !c.sample ? c.family : tidyFamily(base.title), to: typeof c.dedication === 'string' ? c.dedication : c.dedication?.to || '', line: c.dedication?.line || '', dedPhoto: c.dedication?.photo || '', mode: ['first', 'living'].includes(c.shows) ? c.shows : 'names', bookTitle: c.bookTitle || '', portraits: base.photos?.portraits || {}, gallery: base.photos?.gallery || [], book: (base.book || []).map((b, i) => ({...b, key: 'b' + i}))};
-      patch.heart = c.heart?.length ? c.heart : hints[0]?.ids || [];
-      if (old.base && base.kind === 'gedcom') { const key = p => p.name + '|' + (p.birth || ''), count = new Map(); for (const p of list) count.set(key(p), count.has(key(p)) ? null : p.id); const names = new Map(); for (const p of list) names.set(p.name, names.has(p.name) ? null : p.id); const was = new Map(old.people.map(p => [p.id, p])), same = i => { const p = was.get(i); return p && (count.get(key(p)) || names.get(p.name)); };
-        for (const k of ['title', 'to', 'line', 'dedPhoto', 'bookTitle', 'book', 'mode']) patch[k] = old[k]; if (old.family !== null) patch.family = old.family; patch.gallery = old.gallery.map(g => ({...g, people: g.people.map(same).filter(Boolean)})); patch.portraits = Object.fromEntries(Object.entries(old.portraits).map(([i, v]) => [same(i), v]).filter(e => e[0])); patch.over = Object.fromEntries(Object.entries(old.over).map(([i, v]) => [same(i), v]).filter(e => e[0])); const h = old.heart.map(same).filter(Boolean); if (h.length === old.heart.length && h.length) patch.heart = h; patch.n = old.n; }
-      patch.base = {...base, id: (old.base && base.kind === 'gedcom' && old.base.id) || c.id || newId(), heart: c.heart || null}; memo.x = {deps: [list], value: x}; if (!Object.keys(patch.over).length) { memo.living = {deps: [list, patch.over, patch.base], value: living}; memo.hints = {deps: [list, patch.base], value: hints}; } work.set(patch, label); // counted once, used by every step
+    // Is this file a newer one of the family we have? 'same', 'other', or 'ask'
+    judge: (base, people = s.people) => judge(people, base.people),
+    // A new family. A newer file of the same family (same) keeps what was already made: the words, the photos, the notes and whoever was added by hand.
+    // Nothing goes from one family to another. When it is not clear, only same: true brings it along, and the page asks first.
+    begin(base, label = 'opening a file', extra = {}, {same = s.base && base.kind === 'gedcom' ? work.judge(base).sure === 'same' : false} = {}) {
+      const c = base.config || {}, old = s, settled = {...c.settled}, ids = new Map(); for (const p of base.people) if (/^added-/.test(p.id) && !PLAIN_ID.test(p.id)) { ids.set(p.id, addedId()); settled[hash(p.id)] = ids.get(p.id); } // older pages made these from names
+      for (const [k, v] of Object.entries(settled)) if (ids.has(v)) settled[k] = ids.get(v); for (const i of base.gone || []) if (/^added-/.test(i)) settled[hash(i)] = '';
+      const at = i => ids.get(i) || i; if (ids.size) base = {...base, people: rename(base.people, ids), story: renameIn(base.story, ids), journeys: renameIn(base.journeys, ids), photos: {portraits: Object.fromEntries(Object.entries(base.photos?.portraits || {}).map(([i, v]) => [at(i), v])), gallery: (base.photos?.gallery || []).map(g => ({...g, people: g.people.map(at)}))}};
+      let patch = {...fresh(), ...extra, people: base.people, scope: base.kind === 'gedcom' ? 'joined' : 'all', to: typeof c.dedication === 'string' ? c.dedication : c.dedication?.to || '', line: c.dedication?.line || '', dedPhoto: at(c.dedication?.photo || ''), mode: ['first', 'living'].includes(c.shows) ? c.shows : 'names', bookTitle: c.bookTitle || '', portraits: base.photos?.portraits || {}, gallery: base.photos?.gallery || [], book: (base.book || []).map((b, i) => ({...b, key: 'b' + i})), capsule: base.notes || [], settled, own: base.kind === 'own', had: {film: !!(base.story || base.voice), journeys: !!base.journeys}};
+      let heart = (c.heart || []).map(at), first = base.first, id = c.id || newId(); if (same && old.base) { const r = renew(old, base, work.living, patch); patch = r.patch; first = r.first; heart = r.heart; id = old.base.id; }
+      const people = patch.people, by = new Map(people.map(p => [p.id, p])), auto = c.sample ? {title: true, family: true} : worked(c, heart.map(i => by.get(i)).filter(Boolean)); if (!same) { if (c.title && !auto.title) patch.title = c.title; if (c.family && !auto.family) patch.family = c.family; if (!c.sample && (auto.title || auto.family)) patch.was = {title: auto.title && c.title, family: auto.family && c.family, heart}; }
+      patch.base = {...base, people, first, id, heart: same ? null : c.heart ? heart : null};
+      const x = indexOf(people), living = findLiving(people, {over: patch.over, trust: base.trust}), hints = suggestHearts(people, {first, living, x}); patch.heart = heart.length ? heart : hints[0]?.ids || []; if (!same && old.base && base.kind === 'gedcom') patch.report = {other: true};
+      memo.x = {deps: [people], value: x}; memo.living = {deps: [people, patch.over, patch.base], value: living}; memo.hints = {deps: [people, patch.base], value: hints}; work.set(patch, label); // counted once, used by every step
+    },
+    // Another copy of the tree we have, with what a relative added in it. look: who and what would come along, with nothing changed yet
+    look(t, own = false) {
+      const e = extra(s.people, t.people, {own, out: s.out, now: i => s.out.some(p => p.id === i) ? '' : Object.hasOwn(s.settled, hash(i)) ? s.settled[hash(i)] : undefined}), have = new Set(s.capsule.map(n => n.id)), r = bring(s.people, t.people, e.to, e.fresh, {strict: true});
+      return {...r, left: e.left, twin: e.twin, notes: (t.notes || []).filter(n => !have.has(n.id))};
+    },
+    join(t, label = 'bringing two copies together', own = false) {
+      const r = work.look(t, own), settled = {...s.settled}, ids = new Map(); for (const p of r.joined) if (/^added-/.test(p.id) && !PLAIN_ID.test(p.id)) { ids.set(p.id, addedId()); settled[hash(p.id)] = ids.get(p.id); } for (const [a, b] of r.twin) settled[hash(a)] = b;
+      const names = l => l.map(p => p.name); work.set({people: rename(r.people, ids), settled, capsule: [...s.capsule, ...r.notes], report: {copy: true, own, kept: names(r.joined), apart: names(r.rest), left: names(r.left), notes: r.notes.length}}, label); return r;
+    },
+    freshId: () => { let id; do id = personId('new-'); while (work.person(id)); return id; },
+    remember: (...ids) => [...s.known, ...ids.map(work.person).filter(Boolean)], // how they stood together before a link is taken out, so names are still recognised in the notes
+    takeOut(id) {
+      const p = work.person(id), heart = s.heart.filter(i => i !== id); if (!p) return; const patch = without(s, id, work.living, work.x); work.set({...patch, heart}, 'taking out ' + p.name, {quiet: true}); if (!heart.length) { s = {...s, heart: work.hints[0]?.ids || []}; changed(true); }
     },
     showName: id => { const p = work.person(id); return work.living.has(id) ? livingName(p, s.mode) : p.name; },
     // The finished tree. Everything private has been taken out of what this gives.
     compose() {
-      const {base} = s, was = base.config || {}, rest = {...was}, a = work.auto; for (const k of ['sample', 'now', 'dedication', 'bookTitle', 'title', 'family', 'heart']) delete rest[k];
+      const {base} = s, was = base.config || {}, rest = {...was}, a = work.auto; for (const k of ['sample', 'settled', 'now', 'dedication', 'bookTitle', 'title', 'family', 'heart']) delete rest[k];
       const config = {...rest, title: (s.title || '').trim() || a.title, family: (s.family || '').trim() || a.family, heart: s.heart, made: 1, shows: s.mode, id: base.id};
       if (s.to.trim() || s.line.trim()) config.dedication = {to: s.to.trim(), line: s.line.trim(), ...(s.dedPhoto && {photo: s.dedPhoto})};
       const book = s.book.filter(b => b.kind || (b.title || '').trim() || (b.text || '').trim() || b.photo || b.quote).map(({key, ...b}) => b); if (book.length && s.bookTitle.trim()) config.bookTitle = s.bookTitle.trim();
       const sameHeart = base.heart?.length === s.heart.length && s.heart.every(i => base.heart.includes(i)) && s.mode === (was.shows || 'names') && !Object.values(s.over).includes('living'); // a film written for one couple does not fit another, and an old film may name people who are now to be left out
-      return protect({config, people: onlyThese(s.people, work.shown), photos: {portraits: s.portraits, gallery: s.gallery}, book, journeys: base.journeys, ...(sameHeart && {story: base.story, voice: base.voice})}, {living: work.living, mode: s.mode, notes: s.notes && (i => !s.noNote[i]), keepPhotos: s.keepPhotos});
+      const settled = {...s.settled}; for (const p of s.out) if (/^(added-|(p|new-|living-)\d)/.test(p.id)) settled[hash(p.id)] = ''; if (Object.keys(settled).length) config.settled = settled;
+      const out = protect({config, people: onlyThese(s.people, work.shown), photos: {portraits: s.portraits, gallery: s.gallery}, book, journeys: base.journeys, ...(sameHeart && {story: base.story, voice: base.voice})}, {living: work.living, mode: s.mode, notes: s.notes && (i => !s.noNote[i]), keepPhotos: s.keepPhotos, known: [...s.people, ...work.others]}), {raw} = out;
+      for (const [a, b] of Object.entries(out.renamed)) { const h = hash(a); if (raw.config.settled?.[h] !== b) raw.config.settled = {...raw.config.settled, [h]: b}; } // so people added beside them still find them
+      if (s.capsule.length && !s.noCapsule) raw.notes = s.capsule;
+      const size = t => (t?.story?.chapters || []).reduce((a, c) => a + 1 + (c?.lines?.length || 0) + (c?.quote ? 1 : 0) + (c?.quotes?.length || 0), 0) + Object.keys(t?.voice || {}).length, left = size(raw); // a film or voice of the family's own never goes without a word
+      return {...out, film: !s.had.film || left >= size(base.story || base.voice ? base : null) && left ? '' : left ? 'some' : 'all', trips: s.had.journeys && !raw.journeys};
     }
   };
   return work;

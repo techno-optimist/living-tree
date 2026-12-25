@@ -1,7 +1,7 @@
 // "Make your family's tree": five calm steps from a family file to one page of light. Everything happens on this device.
 import {CONFIG, PEOPLE} from './data.js';
 import {CSS} from './maker/style.js';
-import {h, btn, box, icon} from './maker/parts.js';
+import {h, btn, box, plural, names} from './maker/parts.js';
 import {createWork} from './maker/work.js';
 import {createSapling} from './maker/sapling.js';
 import {bring, heart, living, yours, save, counts, problem} from './maker/steps.js';
@@ -14,7 +14,7 @@ let open = null, held = null; // work is held while the page is open, so closing
 // The family already in this page, when it is a real one and not the example
 function ownTree() {
   if (CONFIG.sample || !PEOPLE.length) return null; let raw; try { raw = JSON.parse(document.getElementById('tree-data').textContent); } catch { return null; }
-  return {title: CONFIG.title, notes: store.notes?.().length > 0, read: () => { const t = readTree(raw, store.added()); return {...t, kind: 'own', trust: true, config: {...t.config, heart: t.config.heart.length ? t.config.heart : CONFIG.heart}}; }};
+  return {title: CONFIG.title, id: CONFIG.id, notes: store.notes().length, read: () => { const t = readTree(raw, store.added(), store.notes()); return {...t, kind: 'own', gone: store.gone(), trust: true, config: {...t.config, heart: t.config.heart.length ? t.config.heart : CONFIG.heart}}; }};
 }
 
 export function openMaker(app = {}) {
@@ -25,16 +25,28 @@ export function openMaker(app = {}) {
   const others = [...document.body.children].filter(e => e.tagName !== 'SCRIPT' && !e.inert); others.forEach(e => { e.inert = true; }); document.body.append(root); app.engine?.pause?.();
   const sapling = createSapling(canvas, calm); let timer = 0;
 
-  const ctx = {work, root, calm, step: 1, own: own && {...own, open: () => { ctx.oops = ''; work.begin(own.read(), 'opening this tree'); ctx.go(4); }}, reading: null, oops: '', photos: null,
+  const ctx = {work, root, calm, step: 1, own: own && {...own, open: () => { ctx.oops = ''; ctx.ask = null; work.begin(own.read(), 'opening this tree'); ctx.go(4); }}, reading: null, oops: '', ask: null, photos: null,
     go(n) { if (n > 1 && !work.s.people.length) return; ctx.step = n; ctx.oops = ''; draw(true); },
     redraw: () => draw(true), show(el) { page.replaceChildren(el); foot.hidden = true; top(); },
     toast(t, ms = 5000) { clearTimeout(timer); toastBox.replaceChildren(...(t ? [h('div', {class: 'mk-toast'}, t)] : [])); if (t) timer = setTimeout(() => toastBox.replaceChildren(), ms); },
-    typed(base, n) { work.begin(base, 'typing the first names', {n}); ctx.go(2); },
+    typed(base, n) { ctx.ask = null; work.begin(base, 'typing the first names', {n}); ctx.go(2); },
     async load(file) {
-      if (ctx.reading) return; ctx.oops = ''; ctx.step = 1; const me = ctx.reading = {stop: new AbortController()}; draw(true);
-      try { const t = await openFile(file, {signal: me.stop.signal, onProgress: p => { if (me.bar) { me.bar.style.transform = 'scaleX(' + p.part.toFixed(3) + ')'; me.text.textContent = p.people ? p.people.toLocaleString('en-US') + ' people so far' : 'Opening the file'; } sapling.sparks(p.people); }}); if (open !== me_) return; work.begin(t); ctx.reading = null; draw(true); }
+      if (ctx.reading) return; ctx.oops = ''; ctx.ask = null; ctx.step = 1; const me = ctx.reading = {stop: new AbortController()}; draw(true);
+      try { const t = await openFile(file, {signal: me.stop.signal, onProgress: p => { if (me.bar) { me.bar.style.transform = 'scaleX(' + p.part.toFixed(3) + ')'; me.text.textContent = p.people ? p.people.toLocaleString('en-US') + ' people so far' : 'Opening the file'; } sapling.sparks(p.people); }}); if (open !== me_) return; ctx.reading = null; ctx.ask = question(t); if (!ctx.ask) work.begin(t); draw(true); }
       catch (e) { if (!e?.code) console.error(e); ctx.reading = null; ctx.oops = problem(e); if (open === me_) draw(true); } finally { sapling.sparks(0); }
     }};
+  // A file may be a newer one of the family that is open, or a second copy of the same tree. When only the family can tell, the page asks, and changes nothing until then.
+  function question(t) {
+    const s = work.s, held = !!s.base, mine = held ? null : own?.read(), people = held ? s.people : mine?.people, title = held ? (s.title || '').trim() || work.auto.title : own?.title; if (!people) return null;
+    const start = () => { if (mine) work.begin(mine, 'opening this tree'); }, act = (label, go, gold) => ({label, gold, go: () => { ctx.ask = null; go?.(); draw(true); }}), plain = label => act(label, () => work.begin(t));
+    if (t.kind === 'gedcom') { const {sure, both} = work.judge(t, people); if (sure === 'other' || (held && sure === 'same')) return null;
+      return {title: 'Is this a newer file of the same family?', text: [(both ? plural(both, 'person is', 'people are') + ' in this file and in ' : 'We could not find the same people in this file and in ') + title + '.', 'If it is the same family, we keep your words, photos and book, and the people your family added.'], acts: [act('Yes, the same family', () => { start(); work.begin(t, 'opening a newer file', {}, {same: true}); }, true), plain('No, another family'), act('Stop, change nothing')]}; }
+    if (t.kind !== 'tree' || !t.config.id || t.config.id !== (held ? s.base.id : own.id)) return null; const probe = held ? work : Object.assign(createWork(), {changed() {}}); if (mine) probe.begin(mine); const r = probe.look(t), some = r.joined.length + r.notes.length;
+    return {title: 'This is another copy of ' + title, text: [r.joined.length > 0 && 'It has ' + plural(r.joined.length, 'person', 'people') + ' that your tree does not have: ' + names(r.joined.map(p => p.name)) + '.', r.notes.length > 0 && 'It has ' + plural(r.notes.length, 'new note', 'new notes') + ' for the time capsule.', r.rest.length > 0 && 'We cannot see where these belong in your tree, so they stay in the copy: ' + names(r.rest.map(p => p.name)) + '.', r.left.length > 0 && 'You took these out before, so they stay out: ' + names(r.left.map(p => p.name)) + '.', !some && 'Nobody new was added in it, and there are no new notes.'].filter(Boolean),
+      acts: [some > 0 && act('Add them to my tree', () => { start(); work.join(t); }, true), act(some ? 'Open this copy instead' : 'Open this copy', () => work.begin(t), !some), act('Stop, change nothing')].filter(Boolean)};
+  }
+  // somebody may have used Add yourself since the maker was last open
+  if (own && work.s.own && (r => r.joined.length || r.notes.length)(work.look(own.read(), true))) work.join(own.read(), 'adding who joined the tree', true);
   function top() { page.scrollTop = 0; mid.scrollTop = 0; page.querySelector('h2')?.focus({preventScroll: true}); }
   function side() { const s = work.s; root.dataset.step = ctx.step; undo.disabled = !work.canUndo; undo.title = work.canUndo ? 'Undo: ' + work.canUndo : ''; sapling.show(work.x, s.heart, ctx.step === 3 ? work.living : null); count.replaceChildren(...[counts(ctx)].flat().filter(Boolean)); }
   function draw(fresh) {
