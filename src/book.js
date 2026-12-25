@@ -2,6 +2,7 @@
 import {TREE as DATA, CONFIG, NOW} from './tree.js';
 import {PEOPLE, BY_ID} from './data.js';
 import * as store from './ui/store.js';
+import {canPaint} from './maker/picture.js';
 
 const str = v => typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '';
 const inPage = s => typeof s === 'string' && /^data:image\//i.test(s); // pictures live inside the page, so nothing is ever fetched
@@ -55,6 +56,7 @@ const CSS = `
 .lb-leaf{position:absolute;top:var(--b);bottom:var(--b);left:50cqw;width:0;transform-style:preserve-3d;z-index:3;pointer-events:none}
 .lb-st{position:absolute;top:0;bottom:0;left:0;transform-origin:0 50%;transform-style:preserve-3d;will-change:transform}
 .lb-fc{position:absolute;inset:0;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden}.lb-fc.lb-bf{transform:rotateY(180deg)}
+@supports (-moz-appearance:none){.lb-fc{transform:scaleX(1.02)}.lb-fc.lb-bf{transform:rotateY(180deg) scaleX(1.02)}} /* Firefox softens the edges of the strips, and the dark showed between them */
 .lb-fc>.lb-half{top:0;bottom:0;right:auto}.lb-fc>i{position:absolute;inset:0;opacity:0;will-change:opacity}.lb-fc>i:nth-of-type(1){background:linear-gradient(90deg,#241003,#24100300)}.lb-fc>i:nth-of-type(2){background:linear-gradient(270deg,#241003,#24100300)}
 .lb-board{position:absolute;top:0;bottom:0;left:50cqw;width:50cqw;z-index:4;transform-style:preserve-3d;transform-origin:0 50%;will-change:transform}.lb-board>div{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
 .lb-front{border-radius:0 1.3cqh 1.3cqh 0;background:#3a1510 var(--lb-cov,none) 0 0/100% 100%;box-shadow:0 2cqh 5cqh #000b,0 .6cqh 1.2cqh #0009}.lb-inside{transform:rotateY(180deg)}
@@ -98,7 +100,7 @@ const CSS = `
 .lb-wax{background:var(--lb-wax,radial-gradient(circle,#a3251f,#5d0f10)) 50%/contain no-repeat;filter:drop-shadow(0 2px 2px #2a0a0499)}
 .lb-fold{position:absolute;left:0;right:0;bottom:0;perspective:900px;pointer-events:none}.lb-fold b{position:absolute;left:0;right:0;height:50%;background:#f1e4c7 var(--lb-tile,none);box-shadow:inset 0 0 26px #a8733040}.lb-fold b:nth-child(1){bottom:0;transform-origin:50% 100%;box-shadow:inset 0 0 26px #a8733040,0 -1px 3px #3a240a55}.lb-fold b:nth-child(2){top:0;height:58%;transform-origin:50% 0;box-shadow:inset 0 0 26px #a8733040,0 3px 6px #3a240a66}.lb-fold .lb-wax{position:absolute;left:50%;top:58%;width:112px;height:112px;margin:-56px}
 
-@media(max-width:760px),(orientation:portrait),(max-height:560px){.lb-bk{justify-content:flex-start;padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:10px}
+@media(max-width:760px),(orientation:portrait),(max-height:560px){.lb-bk{justify-content:flex-start;padding:10px max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));gap:10px}
 .lb-stage{container-type:normal;width:100%;aspect-ratio:auto;flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;border:7px solid #3a1510;border-image:none;border-radius:10px;background:#f3e8cf var(--lb-tile,none);box-shadow:0 0 0 1px #d9a85a66,0 8px 24px #000a;transform-origin:0 50%}
 .lb-cv,.lb-edge,.lb-rib,.lb-cast,.lb-leaf,.lb-board{display:none}
 .lb-nav{flex:none;align-self:stretch;flex-wrap:nowrap;gap:8px}.lb-more{display:grid;justify-items:center;align-items:end;position:absolute;left:7px;right:7px;bottom:calc(100% + 17px);height:84px;padding-bottom:9px;border-radius:0 0 3px 3px;color:#7c2f1a;background:linear-gradient(#f8ebcf00,#f8ebcfd9 52%,#f8ebcf 78%);opacity:0;pointer-events:none;transition:opacity .3s}.lb-more.lb-on{opacity:1;pointer-events:auto;cursor:pointer}.lb-down{width:28px;height:16px}.lb-nav button{padding:8px 15px;font-size:18px;white-space:nowrap}.lb-nav>span{min-width:0;font-size:17px;white-space:nowrap}
@@ -202,7 +204,7 @@ async function wax() {
 }
 const made = {}; // each picture is painted once, turned into a small file in memory, and shared by every page that needs it
 let line = Promise.resolve();
-const paintAs = (name, fn, type) => made[name] ??= (line = line.then(async () => { await document.fonts.load('40px "IM Fell English"').catch(() => {}); const c = await fn(), b = await new Promise(r => c.toBlob(r, type || 'image/jpeg', .93)); if (!b) return; const u = URL.createObjectURL(b), im = new Image(); im.src = u; await im.decode().catch(() => {}); made['_' + name] = im; document.documentElement.style.setProperty('--lb-' + name, 'url(' + u + ')'); }).catch(e => console.warn(e)));
+const paintAs = (name, fn, type) => made[name] ??= (line = line.then(async () => { if (!canPaint()) return; /* the plain colours stay */ await document.fonts.load('40px "IM Fell English"').catch(() => {}); const c = await fn(), b = await new Promise(r => c.toBlob(r, type || 'image/jpeg', .93)); if (!b) return; const u = URL.createObjectURL(b), im = new Image(); im.src = u; await im.decode().catch(() => {}); made['_' + name] = im; document.documentElement.style.setProperty('--lb-' + name, 'url(' + u + ')'); }).catch(e => console.warn(e)));
 const bookMade = () => Promise.all(compact() ? [paintAs('tile', tile)] : [paintAs('desk', desk), paintAs('lea', leather), paintAs('cov', cover), paintAs('pl', () => page(false)), paintAs('pr', () => page(true)), paintAs('edge', edges, 'image/png')]);
 const warm = () => { if (HAS_BOOK) { bookMade(); letterMade(); } };
 const letterMade = () => Promise.all([paintAs('tile', tile), paintAs('pen', token, 'image/png'), paintAs('wax', wax, 'image/png'), compact() || paintAs('desk', desk)]);
@@ -332,7 +334,8 @@ function rightPage(p, act) {
 const STRIPS = 14, FRAMES = 46, TURN = 1180, LEAD = .36;
 function bend(W, d) {
   const w = W / STRIPS, T = Array.from({length: STRIPS}, () => []), S = Array.from({length: STRIPS}, () => [[], [], [], []]), R = [], L = [];
-  const dark = (a, back) => { const c = back ? -Math.cos(a) : Math.cos(a), s = Math.sin(a), n = Math.max(0, .95 * c + .34 * c * s); return clamp((1 - Math.min(1, n / .95)) * .62, 0, .58).toFixed(3); };
+  // a side that is turned away gets no shade, because Safari lets it show through
+  const dark = (a, back) => { const c = back ? -Math.cos(a) : Math.cos(a), s = Math.sin(a); if (c < -.25) return '0'; const n = Math.max(0, .95 * c + .34 * c * s); return clamp((1 - Math.min(1, n / .95)) * .62, 0, .58).toFixed(3); };
   for (let f = 0; f <= FRAMES; f++) {
     const t = f / FRAMES, A = []; let x = 0, z = .4;
     for (let i = 0; i < STRIPS; i++) { const p = clamp((t - LEAD * (1 - (i + .5) / STRIPS)) / (1 - LEAD)), e = p * p * p * (p * (p * 6 - 15) + 10), k = .55 * e + .45 * (p * p * (3 - 2 * p)); A.push(Math.PI * (d > 0 ? k : 1 - k)); }

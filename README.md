@@ -33,7 +33,7 @@ You do not have to install anything, and you do not need an account.
 2. **[Download the page](../../releases/latest/download/living-tree.html)** on a computer. It is one file. Open it, and choose **Make your own**.
 3. **Drop your file on it.** It is read right there, on your own device.
 4. **Answer a few questions.** Who is at the heart of the tree? What should it show about people who are living? Is it a gift for someone?
-5. **Choose Save my tree.** You get one file. Open it, keep it, send it.
+5. **Choose Save my tree.** You get one file. Open it, keep it, send it. On an iPhone, open it from the downloads list in Safari: the Files app shows only a preview, so a computer is easiest.
 
 To change something later, open your own file and choose **Change this tree**. It makes a new file. The old one stays as it is.
 

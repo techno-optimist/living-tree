@@ -27,7 +27,7 @@ vec4 nd(vec3 x){vec3 i=floor(x),w=x-i,u=w*w*w*(w*(w*6.-15.)+10.),d=30.*w*w*(w*(w
  return vec4(-1.+2.*(q.x+q.y*u.x+q.z*u.y+q.w*u.x*u.y),2.*d*vec3(q.y+q.w*u.y,q.z+q.w*u.x,r.x+r.y*u.x+r.z*u.y+r.w*u.x*u.y));}
 float vn(vec2 p){float i=floor(p.x),f=p.x-i;f=f*f*(3.-2.*f);return mix(h1(vec2(i,p.y)),h1(vec2(i+1.,p.y)),f);}
 `;
-export function makeGlobe(low,births){
+export function makeGlobe(low,births,lite=low){
  const U={uCam:{value:new V3(0,0,400)},uRes:{value:new V2(1,1)},uDpr:{value:1},uT:{value:0},uAlt:{value:300},uDist:{value:300},uLight:{value:new V3(1,0,0)},uShip:{value:new V3(0,1,0)},uLamp:{value:0},uLampR:{value:.1},uYear:{value:9999},uWide:{value:1},uZoom:{value:1},uNear:{value:0},uFocus:{value:0},uRt:{value:Array.from({length:7},()=>new V3(0,1,0))}};
  const scene=new THREE.Scene(),trash=[];const own=x=>(trash.push(x),x);let dead=false;
  const mesh=(g,m,o)=>{own(g);own(m);const k=new THREE.Mesh(g,m);k.frustumCulled=false;k.renderOrder=o;scene.add(k);return k};
@@ -94,12 +94,12 @@ export function makeGlobe(low,births){
    float fr=mix(pow(1.-nv,3.6),pow(1.-nv,7.)*.34,loA);col+=mix(vec3(.10,.36,.32),vec3(.95,.50,.20),hue*hue)*fr*(.42+.5*hue)*.8;
    gl_FragColor=vec4(col,1.);}`}),2);
  const swap=(k,p)=>Promise.resolve(p).then(t=>{if(dead)return t.dispose();fields[k].value.dispose();fields[k].value=own(t)});
- const detail=(async()=>{const wait=()=>new Promise(r=>setTimeout(r,60));await wait();if(dead)return;await swap('uW',worldField(polys,2048,false));if(low)return;await wait();if(!dead)await swap('uW',worldField(polys,4096,false))})();
+ const detail=(async()=>{const wait=()=>new Promise(r=>setTimeout(r,60));await wait();if(dead)return;await swap('uW',worldField(polys,2048,false));if(low||lite)return;await wait();if(!dead)await swap('uW',worldField(polys,4096,false))})();
  // finer shores wherever the eye comes close: four patches of the world at a time, the one longest out of sight is redrawn
  const slots=Array.from({length:4},()=>({box:null,used:0,busy:false}));let clock=0;
  const look=n=>{const[la,lo]=latlon(n);clock++;for(const s of slots)if(s.box){const[a,b,c,d]=s.box,m=(d-b)*.2,mx=m*(c-a)/(d-b);if(la>b+m&&la<d-m&&(lo>a+mx||a<-179.9)&&(lo<c-mx||c>179.9)){s.used=clock;return}}if(slots.some(s=>s.busy)||Math.abs(la)>82)return;
   const i=slots.reduce((m,s,k)=>s.used<slots[m].used?k:m,0),s=slots[i],h=4,w=Math.min(12,h/Math.max(.2,Math.cos(la*Math.PI/180))),box=[Math.max(-180,lo-w),Math.max(-85,la-h),Math.min(180,lo+w),Math.min(85,la+h)];s.busy=true;s.box=box;s.used=clock;fields['uK'+i].value=0;
-  swap('uR'+i,regionField(polys,box,low?60:100)).then(()=>{if(dead)return;fields['uB'+i].value.set(...box);fields['uK'+i].value=1;s.busy=false})};
+  swap('uR'+i,regionField(polys,box,low||lite?60:100)).then(()=>{if(dead)return;fields['uB'+i].value.set(...box);fields['uK'+i].value=1;s.busy=false})};
 
  // ---- steady-width lines: coasts and rivers
  const lines=(seg,col,w,lift,extra='')=>{const n=seg.length/4,P=new Float32Array(n*12),Q=new Float32Array(n*12),S=new Float32Array(n*8),I=new Uint32Array(n*6),a=new V3(),b=new V3();for(let i=0;i<n;i++){dir(seg[i*4],seg[i*4+1],a);dir(seg[i*4+2],seg[i*4+3],b);for(let k=0;k<4;k++){const s=k<2?a:b,e=k<2?b:a;P.set([s.x,s.y,s.z],(i*4+k)*3);Q.set([e.x,e.y,e.z],(i*4+k)*3);S.set([(k%2?1:-1)*(k<2?1:-1),k<2?0:1],(i*4+k)*2)}I.set([i*4,i*4+1,i*4+2,i*4+2,i*4+1,i*4+3],i*6)}

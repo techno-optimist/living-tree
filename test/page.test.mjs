@@ -5,7 +5,7 @@ import fs from 'node:fs';
 const read = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 
 test('the page says something kind when it cannot open', () => {
-  const html = read('index.html'); assert.match(html, /<noscript>[\s\S]*Chrome, Edge, Firefox or Safari[\s\S]*<\/noscript>/); assert.match(html, /id="boot"[^>]*role="status"/);
+  const html = read('index.html'); assert.doesNotMatch(html, /<noscript/); assert.match(html, /id="boot"[^>]*><p[^>]*>This is only a preview[^<]*Chrome, Edge, Firefox or Safari[^<]*<\/p><\/div><script>/); assert.match(html, /id="boot"[^>]*role="status"/);
   const net = html.search(/addEventListener\(['"]error/), app = html.search(/<script type="module"/); assert.ok(net > 0 && net < app, 'the small script that catches errors comes before the tree');
 });
 test('older browsers only miss decoration', () => { // a browser that does not know :has() throws the whole rule away
