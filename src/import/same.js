@@ -4,8 +4,8 @@ import {yearSpan} from './dates.js';
 import {indexOf, breakLoops} from './family.js';
 import {personId} from './added.js';
 
-const flat = s => String(s || '').normalize('NFD').replace(/(?<=\p{Script=Latin}\p{M}*)\p{M}+/gu, '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
-const hidden = p => /^(|living|private|unknown( .*)?|new person)$/.test(flat(p.name)), known = p => !hidden(p);
+export const flat = s => String(s || '').normalize('NFD').replace(/(?<=\p{Script=Latin}\p{M}*)\p{M}+/gu, '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
+const hidden = p => /^(|living|private|unknown( .*)?|new person)$/.test(flat(p.name)), known = p => !hidden(p); export {known as named};
 const finite = s => { const y = yearSpan(s); return y && y.min > -Infinity && y.max < Infinity ? y : null; }, day = s => /^\d{1,2} [A-Z][a-z]+ \d{4}$/.test(s || '');
 const fits = (a, b) => !(a.sex !== b.sex && /[MF]/.test(a.sex) && /[MF]/.test(b.sex)) && ['birth', 'death'].every(k => { const x = yearSpan(a[k]), y = yearSpan(b[k]); return !x || !y || (x.min <= y.max + 1 && y.min <= x.max + 1); });
 const dated = (a, b) => ['birth', 'death'].some(k => { const x = finite(a[k]), y = finite(b[k]); return x && y && x.min <= y.max && y.min <= x.max; }), exact = (a, b) => (day(a.birth) && a.birth === b.birth) || (day(a.death) && a.death === b.death);
@@ -15,6 +15,10 @@ function close(a, b) { // one or two letters apart
 }
 // The same name; or one with a middle name more, or only the first name kept; or, with the same dates, a slip of the pen
 const alike = [(a, b) => flat(a.name) === flat(b.name), (a, b) => { const v = flat(a.name).split(' '), w = flat(b.name).split(' '), [s, l] = v.length < w.length ? [v, w] : [w, v]; return s[0] === l[0] && (s.length > 1 ? s.at(-1) === l.at(-1) && s.every(x => l.includes(x)) : a.living === true && v.length === 1); }, (a, b) => dated(a, b) && close(flat(a.name), flat(b.name))];
+
+// A name that was put right: "Mabel Dunmore" and "Amabel Rose Dunmore". The first names have something in common
+const given = p => flat(p.name).split(' ').filter((w, i, a) => w.length > 2 && (a.length < 2 || (p.familyFirst ? i > 0 : i < a.length - 1))), related = (a, b, n = 3) => given(a).some(v => given(b).some(w => v.slice(0, n) === w.slice(0, n) || v.includes(w) || w.includes(v) || close(v, w)));
+const sameYear = (a, b) => ['birth', 'death'].some(k => { const x = finite(a[k]), y = finite(b[k]); return x && y && x.max - x.min < 2 && y.max - y.min < 2 && x.min <= y.max && y.min <= x.max; });
 
 // The one person in a list who can be p. Of two with the same name, the one with the same dates
 const only = (p, l, ok) => { const q = l.filter(q => ok(p, q)); if (q.length < 2) return q[0]; const d = q.filter(q => dated(p, q)); return d.length === 1 ? d[0] : undefined; }, both = (p, P, Q, ok) => { const q = only(p, Q, ok); return q && only(q, P, (q, p) => ok(p, q)) === p ? q : undefined; };
@@ -27,9 +31,11 @@ export function match(a, b) {
   const differ = (p, q) => { const u = A.up(p.id).map(i => A.by.get(i)).filter(known), v = B.up(q.id).map(i => B.by.get(i)).filter(known); return u.length > 0 && v.length > 0 && !u.some(x => v.some(y => alike[0](x, y) || alike[1](x, y) || close(flat(x.name), flat(y.name)))); };
   // a name alone proves nothing: it takes the same dates as well, or the same person beside them
   for (const [i, j] of pair) { const p = A.by.get(i), q = B.by.get(j); if (!to.has(i) && (exact(p, q) || (dated(p, q) && !differ(p, q)) || KIN.some(k => A[k](i).some(o => pair.has(o) && B[k](j).includes(pair.get(o)))))) take(p, q); }
+  // last of all, somebody whose name was put right. The same full birthday, or the same partner and the same child, and nobody else in that place. Twins share a birthday, so among children the first names must be nearly the same
+  const beside = (k, i, j) => A[k](i).some(o => to.has(o) && B[k](j).includes(to.get(o))), righted = (p, q, k, alone) => (exact(p, q) && (k === 'down' ? related(p, q, 5) : alone || related(p, q))) || (alone && p.sex === q.sex && beside('mates', p.id, q.id) && beside('down', p.id, q.id) && (related(p, q) || sameYear(p, q)));
   // from those who are sure, outwards. The surest way first, all the way round, before a looser one is tried
-  const all = () => [...to.keys()]; for (let level = 0; level < alike.length; level++) {
-    let ring = level ? all() : todo.splice(0); while (ring.length) { for (const i of ring) for (const k of KIN) { const P = A[k](i).filter(o => !to.has(o)).map(o => A.by.get(o)).filter(known), Q = B[k](to.get(i)).filter(o => !from.has(o)).map(o => B.by.get(o)).filter(known), ok = (p, q) => alike[level](p, q) && fits(p, q);
+  const all = () => [...to.keys()]; for (let level = 0; level <= alike.length; level++) {
+    let ring = level ? all() : todo.splice(0); while (ring.length) { for (const i of ring) for (const k of KIN) { const P = A[k](i).filter(o => !to.has(o)).map(o => A.by.get(o)).filter(known), Q = B[k](to.get(i)).filter(o => !from.has(o)).map(o => B.by.get(o)).filter(known), alone = P.length === 1 && Q.length === 1, ok = (p, q) => (level < alike.length ? alike[level](p, q) : righted(p, q, k, alone)) && fits(p, q);
       for (const p of P) { if (to.has(p.id)) continue; const q = both(p, P.filter(o => !to.has(o.id)), Q.filter(o => !from.has(o.id)), ok); if (q) take(p, q); } } ring = todo.splice(0); if (ring.length && level) { level = 0; ring = ring.flatMap(i => [i, ...KIN.flatMap(k => A[k](i)).filter(o => to.has(o))]); } }
   }
   return to;
