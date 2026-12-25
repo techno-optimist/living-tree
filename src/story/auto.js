@@ -40,7 +40,7 @@ export function writeFilm(tree, trips = {}) {
   // The words before the last name. That can have more than one word: small ones ("de la Cruz"), and those a parent has too ("García López"). The middle name of a parent with the same last name is not one of them
   const tail = p => clean(p).replace(JR, '').toLowerCase().split(' '), front = (p, n) => {
     const w = n.replace(JR, '').split(' '), end = w.at(-1).toLowerCase(), up = p.parents.map(P).filter(Boolean).map(q => ({ v: tail(q), sex: q.sex })), of = x => up.some(({ v, sex }) => v.length > 1 && (v.at(-1) === x || (v.slice(1, -1).includes(x) && v.at(-1) !== end && !(sex === 'F' && up.some(o => o.v.at(-1) === end)))));
-    if (w.length < 2) return w; if (p.familyFirst) return w.slice(1); let k = w.length - 1; while (k > 1 && (JOINS(w[k - 1]) || of(w[k - 1].toLowerCase()))) k--; return w.slice(0, k);
+    if (w.length < 2) return w; if (p.familyFirst) return w.slice(1); const has = (x, not) => up.findIndex(({ v }, i) => i !== not && v.length > 1 && v.slice(1).includes(x)), last = has(end); let k = w.length - 1, two = false; while (k > 1) { const x = w[k - 1].toLowerCase(); if (JOINS(w[k - 1])) { k--; continue; } if (two || last < 0 || !of(x) || has(x, last) < 0) break; two = true; k--; } return w.slice(0, k);
   };
   // "No Name", "Still Born", "Twin 2" and "Son of Tom Lane", in the words that are looked for
   const plainly = p => clean(p).replace(/\b(?:no name|not named)\b/gi, 'Unnamed').replace(/\bstill born\b/gi, 'Stillborn').replace(/\b(twin|triplet|baby|infant|child|boy|girl)\s+(?:#?\d+|[A-D])(?=\s|$)/gi, '$1').replace(/\b(stillborn|infant|baby|child|son|daughter|boy|girl)\s+of\s.*$/i, '$1 .');

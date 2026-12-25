@@ -24,7 +24,7 @@ const given = p => called(p).split(' ').filter((w, i, a) => w.length > 2 && (a.l
 const sameYear = (a, b) => ['birth', 'death'].some(k => { const x = finite(a[k]), y = finite(b[k]); return x && y && x.max - x.min < 2 && y.max - y.min < 2 && x.min <= y.max && y.min <= x.max; });
 
 // The one person in a list who can be p. Of two with the same name, the one with the same dates, or with the same words beside the name. A living person may have lost those words, so there they prove nothing
-const only = (p, l, ok) => { const q = l.filter(q => ok(p, q)); if (q.length < 2) return q[0]; const d = q.filter(q => dated(p, q)); if (d.length === 1) return d[0]; const e = (d.length ? d : q).filter(q => p.living !== true && q.living !== true && written(p) === written(q)); return e.length === 1 ? e[0] : undefined; }, both = (p, P, Q, ok) => { const q = only(p, Q, ok); return q && only(q, P, (q, p) => ok(p, q)) === p ? q : undefined; };
+const only = (p, l, ok) => { const q = l.filter(q => ok(p, q)); if (q.length < 2) return q[0]; const d = q.filter(q => dated(p, q)); if (d.length === 1) return d[0]; const e = p.living === true || q.some(q => q.living === true) ? [] : (d.length ? d : q).filter(q => written(p) === written(q)); return e.length === 1 ? e[0] : undefined; }, both = (p, P, Q, ok) => { const q = only(p, Q, ok); return q && only(q, P, (q, p) => ok(p, q)) === p ? q : undefined; };
 
 // Gives a Map from the ids in a to the ids in b.
 export function match(a, b) {

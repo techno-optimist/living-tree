@@ -121,6 +121,11 @@ test('a remark that was taken out of a name does not make somebody new', async (
   const raw = w.compose().raw, c = change(raw); c.begin(await read()); const next = c.compose().raw, r = c.s.report; assert.deepEqual([r.gone, r.fresh, r.apart], [[], [], []]); assert.equal(next.people.length, 10);
   names.forEach(([, n], i) => { assert.equal(idOf(next, n), idOf(raw, n), n); assert.deepEqual(next.people.find(p => p.name === 'Kit' + 'abcd'[i] + ' Lane').parents, [idOf(raw, n)]); });
 });
+test('a living sister never gets the place of a sister who died and had the same name', () => {
+  const p = (id, name, o = {}) => ({id, name, sex: 'F', birth: '', death: '', parents: [], spouses: [], living: false, ...o}), up = [p('a', 'Tom Lane', {birth: '1 May 1901'})], died = {birth: '1930', death: '1931', parents: ['a']};
+  const was = [...up, p('k1', 'Ida Lane', died), p('k2', 'Ida Lane', {parents: ['a'], living: true})], now = n => match(was, [...up, ...(n ? [p('q1', n, died)] : []), p('q2', 'Ida Lane', {parents: ['a']})]); // fresh from a file, nobody is marked as living yet
+  assert.deepEqual([now('Ida Rose Lane').get('k1'), now('Ida Rose Lane').get('k2')], ['q1', 'q2']); for (const n of ['Ida Lane', 'Ada Lane', 'Ida Rose Lane', '']) { assert.notEqual(now(n).get('k1'), 'q2', n); assert.notEqual(now(n).get('k2'), 'q1', n); }
+});
 test('two people with one name and another remark stay two people', () => {
   const p = (id, name, o = {}) => ({id, name, sex: 'F', birth: '', death: '', parents: [], spouses: [], living: false, ...o}), up = [p('a', 'Tom Lane', {birth: '1 May 1901'})], kids = (x, living) => [p(x + 1, 'Maren Lane' + (living ? '' : ' (Adopted)'), {parents: ['a'], living}), p(x + 2, 'Maren Lane', {parents: ['a'], living})];
   const to = match([...up, ...kids('k', false)], [...up, ...kids('q', false)]); assert.deepEqual([to.get('k1'), to.get('k2')], ['q1', 'q2']); // the dead keep their remarks
