@@ -180,3 +180,16 @@ test('a year and a name are not a house and a street', () => {
   for (const s of ['at 1851 Birch Lane', 'at 1851 Thomas Lane', 'from 1920 Oak Street', 'They lived in 1200 Oak Street', 'near 1405 Cedar Court', '12 May Lane', '44 Ada Grove']) assert.doesNotMatch(k.tell('t', s + ', Hill'), /Lane|Street|Court|Grove/, s); assert.equal(k.tell('t', 'In 1851 12 High Street burned.'), 'In 1851 burned.');
   const o = protect({people: [P('t', {name: 'Thomas Lane', death: '1901', bio: 'He lived at 12 High Street, Hill.'}), P('g', {name: 'Ada Grove', death: '1910', bio: 'In 1851 Thomas Lane moved.'})]}, {living: new Set()}); assert.deepEqual(o.tidy, ['t']); assert.deepEqual(o.words, []);
 });
+test('an age, a day or a soldier’s number before a name from the tree is not a house', () => {
+  const k = storyKeeper([P('t', {name: 'Tom Lane', death: '1901'}), P('h', {name: 'Thomas Lane', death: '1901'}), P('g', {name: 'Ada Grove', death: '1910'})], new Set(), {now});
+  for (const s of ['At 21 Tom Lane married Ada Moss. On March 3 Tom Lane opened a bakery in Leeds.', 'Aged 19 Ada Grove went into service.', 'Private 4512 Thomas Lane served in the war.', 'He came home, and at 40 Tom Lane started again.', 'When he was 21 Thomas Lane left.', 'At the age of 9 Ada Grove could read.']) assert.equal(k.tell('t', s), s);
+  for (const s of ['The family at 14 Thomas Lane moved to Leeds.', 'He lived at 14 Thomas Lane.', 'At 14 Thomas Lane the roof fell in.', 'At 14 Thomas Lane lived the Mosses.', 'At 21 Birch Lane opened a bakery.', 'Write to Ada May 3 Thomas Lane, Leeds.', 'Aged 19 he lived at 12 Ada Grove.', 'Private house, 4512 Thomas Lane.']) assert.doesNotMatch(k.tell('t', s), /\d (Tom|Thomas|Ada|Birch)/, s);
+});
+test('remarks with capitals go too, and names in brackets stay', () => {
+  for (const n of ['(Half Sister)', '(Half-brother)', 'Half Sister', 'Step Sister', 'Adoptive', '(Foster)', '(Step)', '(Adoptée)', '(Deaf)', '(Born Deaf)', '(Schizophrenia)', '(Down Syndrome)', '(Lesbian)', '(Transgender)', '(Affair)', '(Bo Hill\'s Son)', '(Bo’s)']) assert.equal(plainName('Maren Lane ' + n), 'Maren Lane', n);
+  for (const n of ['Anna (Foster) Hill', 'Anna Hill (née Foster)', 'Anna Hill (born Foster)', 'Anna Hill (née Blind)', 'Ann Step', 'Rosa Halfacre', 'Tom Half', "Ann O'Neil (O'Hara)", 'Halfdan Moss (Halfdan)', 'Ada Hill (Raper)', 'Maren Hill (Mrs. Foster)']) assert.equal(plainName(n), n);
+});
+test('an address taken out from under a photo is told', () => {
+  const o = caption => { const r = protect({people: [P('t', {name: 'Tom Lane', death: '1901'})], photos: {gallery: [{id: 'g', src: 'data:image/png;base64,AA', caption}]}}, {living: new Set(), now}); return [r.swept, r.captions, /Elm Street|900/.test(r.raw.photos.gallery[0].caption)]; };
+  assert.deepEqual(o('Our house at 14 Elm Street, 1950'), [1, 0, false]); assert.deepEqual(o('Call 07700 900456'), [1, 0, false]); for (const c of ['The farm, 1950', 'Elm Street in 1950', 'Tom, aged 9, with 2 dogs', '', 'In 1950. The tide  was out.']) assert.deepEqual(o(c), [0, 0, /Elm/.test(c)], c);
+});
