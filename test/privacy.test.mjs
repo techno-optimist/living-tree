@@ -236,3 +236,18 @@ test('no part of an address, a phone number or an id is left, wherever it stands
 test('a long note made to be slow is still quick', () => {
   for (const t of ['at 14 Elm Street and ', '14 Elm Street, ', 'At 14 Thomas Lane had a ', 'passport id no ', 'LS6 2AB ', 'call' + ' '.repeat(500), '14 Elm Street' + '\n'.repeat(500), '14 Elm Street \x04 \x01']) { const from = Date.now(); mended('14 Elm Street ' + t.repeat(Math.ceil(2e5 / t.length))); assert.ok(Date.now() - from < 4000, t.slice(0, 20)); }
 });
+
+test('taking an address out does not turn a day, a trade or a child into a town, or change what somebody did', () => {
+  for (const [from, to] of [
+    ['He died at 27 Lansdowne Road, Monday, 4 June 1938.', 'He died, Monday, 4 June 1938.'],
+    ['Mary was born in 1901 at 27 Lansdowne Road, Tom in 1903 at 9 Quarry Street, and Will in 1905 at 14 Hope Street.', 'Mary was born in 1901, Tom in 1903, and Will in 1905.'],
+    ['Ada was born at 27 Lansdowne Road, William in Leeds.', 'Ada was born, William in Leeds.'],
+    ['He was born at 14 Elm Street, Leeds in 1890.', 'He was born in Leeds in 1890.'],
+    ['He left his wife at 27 Lansdowne Road and went to Canada.', 'He left his wife at a certain address and went to Canada.'],
+    ['He stopped working at 940 Ash Street in 1932 and moved to a bakery.', 'He stopped working at a certain address in 1932 and moved to a bakery.'],
+    ['Mary Pease of 27 Lansdowne Road signed as witness.', 'Mary Pease signed as witness.'],
+    ['After the war, 27 Lansdowne Road was sold.', 'After the war, a certain address was sold.'],
+    ['He gave his address as 27 Lansdowne Road, Hull.', 'He gave his address as Hull.'],
+    ['By 1921 they had moved to 9 Quarry Street, where they stayed until 1940.', 'By 1921 they had moved to a certain address, where they stayed until 1940.']
+  ]) assert.equal(scrub(from), to);
+});
