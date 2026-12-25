@@ -5,10 +5,14 @@ const MINE = {undo: '<path d="M8 5 4 9l4 4M4.500 9H14a5.500 5.500 0 0 1 0 11h-3"
 export function icon(n) { if (!MINE[n]) return base(n); const s = h('span', {class: 'ui-i', 'aria-hidden': 'true'}); s.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + MINE[n] + '</svg>'; return s; }
 let count = 0; const id = () => 'mk-' + ++count;
 export const plural = (n, one, many) => n.toLocaleString('en-US') + ' ' + (n === 1 ? one : many || one + 's');
+const and = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1);
+export const names = (l, most = 8) => l.length > most ? l.slice(0, most).join(', ') + ' and ' + (l.length - most).toLocaleString('en-US') + ' more' : and(l);
 export const btn = (label, onclick, o = {}) => h('button', {type: 'button', class: 'mk-btn ' + (o.gold ? 'mk-gold ' : o.line ? 'mk-line ' : '') + (o.small ? 'mk-small ' : '') + (o.class || ''), onclick, 'aria-label': o.aria, disabled: !!o.disabled}, o.icon && icon(o.icon), h('span', null, label));
+// max: the box takes no more, and says so. most and over: a longer text is kept whole, and over (a note, perhaps with a button) shows
 export function field(label, value, oninput, o = {}) {
-  const i = id(), e = h(o.area ? 'textarea' : 'input', {id: i, ...(o.area ? {} : {type: 'text'}), placeholder: o.placeholder, maxlength: String(o.max || (o.area ? 5000 : 160)), autocomplete: 'off', spellcheck: o.area ? 'true' : 'false', oninput: () => oninput(e.value), 'aria-describedby': o.hint ? i + 'h' : null});
-  e.value = value || ''; return h('div', {class: 'mk-field'}, h('label', {for: i}, label), e, o.hint && h('small', {id: i + 'h'}, o.hint));
+  const i = id(), max = o.max || (o.area ? 0 : 160), full = max > 0 && h('small', {role: 'status', hidden: true}, 'This box is full. It holds ' + max + ' letters.'), look = () => { if (o.over) o.over.hidden = e.value.length <= o.most; };
+  const e = h(o.area ? 'textarea' : 'input', {id: i, ...(o.area ? {} : {type: 'text'}), placeholder: o.placeholder, maxlength: max ? String(max) : null, autocomplete: 'off', spellcheck: o.area ? 'true' : 'false', oninput: () => { if (full) full.hidden = e.value.length < max; look(); oninput(e.value); }, 'aria-describedby': o.hint ? i + 'h' : null});
+  e.value = value || ''; look(); return h('div', {class: 'mk-field'}, h('label', {for: i}, label), e, full, o.over, o.hint && h('small', {id: i + 'h'}, o.hint));
 }
 export function options(name, list, now, pick) { const n = name + id(); return h('div', {class: 'mk-pick', role: 'radiogroup', 'aria-label': name}, list.map(o => h('label', {class: 'mk-opt'}, h('input', {type: 'radio', name: n, checked: o.value === now, onchange: () => pick(o.value)}), h('b', null, o.title), o.hint && h('span', {class: 'mk-hint'}, o.hint)))); }
 export const tick = (label, on, pick, hint) => h('label', {class: 'mk-opt'}, h('input', {type: 'checkbox', checked: on, onchange: e => pick(e.target.checked)}), h('b', null, label), hint && h('span', {class: 'mk-hint'}, hint));
@@ -37,7 +41,7 @@ export function finder({label, placeholder = 'Type a name', people, skip, sub = 
   return h('div', {class: 'mk-field'}, h('label', {for: i}, label), h('div', {class: 'mk-find'}, input, ul), hint && h('small', null, hint));
 }
 // A card on top of everything. Gives back the way to close it.
-export function box(root, title, kids, onclose = () => shut()) {
-  const from = document.activeElement, t = id(), under = [...root.children], head = h('h2', {id: t, tabindex: '-1'}, title), el = h('div', {class: 'mk-shade', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': t, onkeydown: e => { if (e.key === 'Escape' && !e.defaultPrevented) { e.stopPropagation(); e.preventDefault(); onclose(); } }, onpointerdown: e => { if (e.target === el) onclose(); }}, h('div', {class: 'mk-box'}, head, kids));
+export function box(root, title, kids, done = null) {
+  const onclose = () => (done || shut)(), from = document.activeElement, t = id(), under = [...root.children], head = h('h2', {id: t, tabindex: '-1'}, title), el = h('div', {class: 'mk-shade', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': t, onkeydown: e => { if (e.key === 'Escape' && !e.defaultPrevented) { e.stopPropagation(); e.preventDefault(); onclose(); } }, onpointerdown: e => { if (e.target === el) onclose(); }}, h('div', {class: 'mk-box'}, head, kids));
   const shut = () => { el.remove(); under.forEach(u => { u.inert = false; }); if (from?.isConnected) from.focus({preventScroll: true}); }; under.forEach(u => { u.inert = true; }); root.append(el); head.focus({preventScroll: true}); return shut;
 }

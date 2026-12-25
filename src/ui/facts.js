@@ -1,18 +1,17 @@
 // Words about one person, worked out only from what the tree holds.
-import {BY_ID, HOME, PARTNER, CONFIG, TREE, yr, yearsLabel as label} from '../data.js';
+import {BY_ID, HOME, PARTNER, CONFIG, TREE, yr, yearsLabel} from '../data.js';
 import {relation, calledName, firstName, possessive, theirs} from '../kin.js';
 import {JOURNEYS} from '../journeys/auto.js';
 import * as Book from '../book.js';
-export {calledName, firstName, possessive};
-export const yearsLabel = p => !p.living && yr(p.birth) && yr(p.birth) === yr(p.death) && !/^(after|before) /i.test(p.birth + ' ') && !/^(after|before) /i.test(p.death) ? yr(p.birth) : label(p);
+export {calledName, firstName, possessive, yearsLabel};
 
 const MON = {jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11};
 const full = s => { const m = String(s || '').trim().match(/^(\d{1,2}) ([A-Za-z]{3})[a-z]* (\d{4})$/); return m && MON[m[2].toLowerCase()] != null ? [+m[3], MON[m[2].toLowerCase()], +m[1]] : null; };
 export function age(p) { // {years, exact} or null
-  if (p.living || !yr(p.birth) || !yr(p.death) || /^(after|before) /i.test(p.death) || /^(after|before) /i.test(p.birth)) return null;
+  if (p.living || !yr(p.birth) || !yr(p.death) || [p.birth, p.death].some(s => /^(after|before|until) |\bBC\b/i.test(s))) return null;
   const a = full(p.birth), b = full(p.death);
   if (a && b) { const n = b[0] - a[0] - (b[1] < a[1] || (b[1] === a[1] && b[2] < a[2]) ? 1 : 0); return n < 0 ? null : {years: n, exact: true}; }
-  const mo = s => { const m = String(s || '').toLowerCase().match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*/); return m && !/about|before|after|or /i.test(s) ? MON[m[1]] : null; }, x = mo(p.birth), y = mo(p.death), sure = x != null && y != null && x !== y;
+  const mo = s => { const m = String(s || '').toLowerCase().match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*/); return m && !/about|before|after|between|from|\?|or /i.test(s) ? MON[m[1]] : null; }, x = mo(p.birth), y = mo(p.death), sure = x != null && y != null && x !== y;
   const n = yr(p.death) - yr(p.birth) - (sure && y < x ? 1 : 0); if (sure && n >= 1 && n <= 112) return {years: n, exact: true}; return n < 0 || n > 112 ? null : {years: n, exact: false};
 }
 export function ageLine(p) {
@@ -46,7 +45,7 @@ export function toBoth(id) { // one or two short lines, or none
   if (id === HOME || id === PARTNER) return [id === HOME ? toPartner(id) : toHeart(id)].filter(Boolean);
   const a = text(id, HOME), b = text(id, PARTNER), bare = (t, w) => (' ' + t).replace(' ' + theirs(w) + ' ', ' * ');
   if (a && b && !a.startsWith('connected') && bare(a, HOME) === bare(b, PARTNER)) return [say(a, theirs(HOME), heartNames())];
-  const lines = [toHeart(id), toPartner(id)].filter(Boolean), second = /^[^’]+ of .+’s (husband|wife|spouse|partner)$/;
+  const lines = [toHeart(id), toPartner(id)].filter(Boolean), second = /^[^’]+ of .+’s (former )?(husband|wife|spouse|partner)( or partner)?$/;
   return lines.length === 2 && lines.some(l => !second.test(l)) ? lines.filter(l => !second.test(l) || l.startsWith('step')) : lines; // "Ada’s aunt" is enough, without "aunt of Ben’s wife" under it
 }
 export function youAre(id) { // the same thing, said to the person: "You are Ada’s nephew."

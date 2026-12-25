@@ -23,7 +23,7 @@ test('a usual 5.5.1 file', async () => {
   const r = await read('family-551.ged'), olaf = one(r, 'Olaf Thornquist'), ruth = one(r, 'Ruth Calloway'), nils = one(r, 'Nils Thornquist'), anders = one(r, 'Anders Olaf Thornquist Jr.');
   assert.equal(r.people.length, 7); assert.equal(r.title, 'Thornquist Family Tree'); assert.equal(r.encoding, 'utf-8'); assert.deepEqual(r.problems, []);
   assert.equal(olaf.birth, 'about 1902'); assert.equal(olaf.x.dead, true); assert.deepEqual(olaf.sources, [{title: 'Kaldvik parish book, a very long title that goes on over two lines, page 12', url: ''}]);
-  assert.equal(ruth.deathPlace, 'Brindleford, Farmark'); assert.match(ruth.x.facts[0], /Also recorded as Ruth Thornquist/); assert.deepEqual(ruth.spouses, [{id: anders.id, married: '20 May 1978', place: 'Brindleford, Farmark'}]);
+  assert.equal(ruth.deathPlace, 'Brindleford, Farmark'); assert.match(ruth.x.facts[0], /Also recorded as Ruth Thornquist/); assert.deepEqual(ruth.spouses, [{id: anders.id, married: '20 May 1978', place: 'Brindleford, Farmark', wed: true, ended: true}]);
   assert.equal(nils.birth, 'about 1869'); assert.equal(nils.birthPlace, ''); assert.match(nils.x.facts[0], /Christened on 12 Feb 1869, Kaldvik/); assert.equal(one(r, 'Unknown Dahl').sex, 'F'); assert.equal(anders.x.given, 'Anders Olaf');
   assert.deepEqual(one(r, 'Maren Elise Thornquist').parents, [anders.id, ruth.id]); assert.equal((await read('no-ending-crlf.ged')).people.length, 7);
 });
@@ -41,7 +41,7 @@ test('letters cut in half between two pieces are still read', async () => {
 test('version 7, same-sex couples, two marriages, adoption, private records', async () => {
   const r = await read('version7.ged'), juno = one(r, 'Juno Vale'), ada = one(r, 'Ada Reed'), isla = one(r, 'Isla Fenn'), theo = one(r, 'Theo Reed');
   assert.equal(juno.sex, 'U'); assert.equal(juno.birth, '12 Feb 1650'); assert.equal(juno.death, 'The winter of the great frost, 1709'); assert.equal(juno.x.note, 'Kept bees & a diary.');
-  assert.deepEqual(ada.spouses.map(s => s.id), [juno.id, isla.id]); assert.deepEqual(theo.parents, [juno.id, ada.id]); assert.deepEqual(theo.x.other, [isla.id]); assert.equal(one(r, 'Quiet Reed').x.says, 'private');
+  assert.deepEqual(ada.spouses.map(s => s.id), [juno.id, isla.id]); assert.deepEqual(theo.parents, [ada.id, isla.id]); assert.deepEqual(theo.x.other, [juno.id]); assert.deepEqual(theo.x.otherKind, {[juno.id]: 'birth'}); assert.equal(theo.via, undefined); // the family that adopted him raised him, so they come first assert.equal(one(r, 'Quiet Reed').x.says, 'private');
 });
 
 test('broken files are forgiven, and said so', async () => {
@@ -88,4 +88,60 @@ test('no file can freeze the page', async () => {
 test('a zip that lies about its size is let go', async () => {
   const z = (body, says) => { const name = Buffer.from('a.ged'), packed = zlib.deflateRawSync(body), a = Buffer.alloc(30), c = Buffer.alloc(46), e = Buffer.alloc(22); a.writeUInt32LE(0x04034b50, 0); a.writeUInt16LE(8, 8); a.writeUInt16LE(5, 26); c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(8, 10); c.writeUInt32LE(packed.length, 20); c.writeUInt32LE(says, 24); c.writeUInt16LE(5, 28); e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(1, 10); e.writeUInt32LE(51, 12); e.writeUInt32LE(35 + packed.length, 16); return new Uint8Array(Buffer.concat([a, name, packed, c, name, e])); };
   const big = Buffer.alloc(5e6, 48); assert.equal(await unzip(z(big, 100)), null); const ok = await unzip(z(big, 5e6)); assert.equal(ok.bytes.length, 5e6); assert.ok(ok.bytes.every(b => b === 48)); assert.equal(await unzip(z(big, 5e6), undefined, 1e6), null);
+});
+
+// ---- what families write down. ged(rows) is a small file, and find(name) is a person in it ----
+const ged = async (...rows) => { const r = await parseGedcom('0 HEAD\n1 GEDC\n2 VERS 5.5.1\n' + rows.flat(9).join('\n') + '\n0 TRLR\n'); return {...r, find: n => one(r, n), ids: (...n) => n.map(x => one(r, x).id)}; };
+const who = (id, name, birth, death, ...more) => ['0 @' + id + '@ INDI', '1 NAME ' + name, '1 BIRT', '2 DATE ' + birth, ...(death ? ['1 DEAT', '2 DATE ' + death] : []), ...more], fam = (id, a, b, ...more) => ['0 @' + id + '@ FAM', ...(a ? ['1 HUSB @' + a + '@'] : []), ...(b ? ['1 WIFE @' + b + '@'] : []), ...more];
+const saved = (t, set = {}) => { const w = createWork(); w.begin(t); w.set({scope: 'all', ...set}, 'x'); const o = w.compose(); return {...o, w, of: n => o.raw.people.find(p => p.name === n)}; };
+
+test('the family that raised a child comes first, however the file says it', async () => {
+  const couples = [who('A', 'Otto /Brandt/', '1900', '1970', '1 SEX M'), who('B', 'Greta /Holm/', '1902', '1980', '1 SEX F'), who('C', 'Rolf /Tamm/', '1901', '1960', '1 SEX M'), who('D', 'Ilse /Kruse/', '1905', '1990', '1 SEX F')], way = {
+    'PEDI on one side': [['1 FAMC @F1@', '2 PEDI adopted', '1 FAMC @F2@'], [], []], 'PEDI on both': [['1 FAMC @F2@', '2 PEDI birth', '1 FAMC @F1@', '2 PEDI adopted'], [], []], 'an event': [['1 ADOP', '2 FAMC @F1@', '3 ADOP BOTH', '1 FAMC @F1@', '1 FAMC @F2@'], [], []], 'an event alone': [['1 ADOP', '2 FAMC @F1@', '1 FAMC @F2@'], [], []], 'on the family': [[], ['2 _FREL Adopted', '2 _MREL Adopted'], ['2 _FREL Natural', '2 _MREL Natural']]};
+  for (const [name, [own, f1, f2]] of Object.entries(way)) for (const death of ['1999', '']) {
+    const t = await ged(...couples, who('L', 'Lena /Brandt/', death ? '1930' : '1990', death, ...own), fam('F2', 'C', 'D', '1 CHIL @L@', ...f2), fam('F1', 'A', 'B', ...(name === 'an event alone' ? [] : ['1 CHIL @L@', ...f1]))), l = t.find('Lena Brandt'), {raw, of} = saved(t), s = JSON.stringify(raw);
+    assert.deepEqual(l.parents, t.ids('Otto Brandt', 'Greta Holm'), name); assert.deepEqual(l.x.other, t.ids('Rolf Tamm', 'Ilse Kruse'), name); assert.doesNotMatch(s, /adopt|otherKind/i); assert.equal(of('Lena Brandt').via, undefined);
+    assert.equal(of('Lena Brandt').bio, death ? 'The records also name Rolf Tamm and Ilse Kruse as parents.' : ''); assert.equal(joined(indexOf(t.people), [t.find('Otto Brandt').id]).size, death ? 5 : 3, name); // a living child's other parents are not brought in
+  }
+  const lone = await ged(couples, who('L', 'Lena /Brandt/', '1930', '1999', '1 FAMC @F1@', '2 PEDI adopted', '1 FAMC @F2@', '2 PEDI birth'), fam('F1', 'A', '', '1 CHIL @L@'), fam('F2', '', 'D', '1 CHIL @L@')); assert.deepEqual(lone.find('Lena Brandt').parents, lone.ids('Otto Brandt')); // never one from each
+  const step = await ged(couples, who('L', 'Lena /Tamm/', '1930', '1999'), fam('F2', 'C', 'D', '1 CHIL @L@'), fam('F1', 'A', 'D', '1 CHIL @L@', '2 _FREL Adopted', '2 _MREL Natural')); assert.deepEqual(step.find('Lena Tamm').parents, step.ids('Otto Brandt', 'Ilse Kruse')); // adopted by her mother's husband
+});
+test('step, foster and guardian homes are named for what they are, and only for people who have died', async () => {
+  const pair = [who('A', 'Hal /Tarn/', '1890', '1970', '1 SEX M'), who('B', 'Edie /Marsh/', '1898', '1980', '1 SEX F'), who('C', 'Rolf /Eng/', '1895', '1960', '1 SEX M')], make = (death, birth = '1926') => ged(pair, who('N', 'Ned /Crisp/', birth, death, '1 FAMC @F1@', '2 PEDI foster'), who('V', 'Van /Hoole/', birth, death), who('T', 'Tilda /Tarn/', birth, death, '1 FAMC @F1@', '2 PEDI birth', '1 FAMC @F2@', '2 PEDI step'), fam('F1', 'A', 'B', '1 CHIL @N@', '1 CHIL @V@', '2 _FREL Step', '2 _MREL Step', '1 CHIL @T@'), fam('F2', 'C', 'B', '1 CHIL @T@'));
+  const t = await make('1999'), {of, raw} = saved(t), [hal, edie] = t.ids('Hal Tarn', 'Edie Marsh'); assert.deepEqual(of('Ned Crisp').via, {[hal]: 'foster', [edie]: 'foster'}); assert.deepEqual(of('Van Hoole').via, {[hal]: 'step', [edie]: 'step'}); assert.equal(of('Tilda Tarn').via, undefined); assert.equal(of('Tilda Tarn').bio, 'The records also name Rolf Eng as a step-parent.');
+  const again = readTree(JSON.parse(JSON.stringify(raw))), w = createWork(); w.begin(again); assert.deepEqual(w.compose().raw.people.find(p => p.name === 'Ned Crisp').via, {[hal]: 'foster', [edie]: 'foster'}); w.set({over: {[edie]: 'living'}}, 'x'); assert.deepEqual(w.compose().raw.people.find(p => p.name === 'Ned Crisp').via, {[hal]: 'foster'});
+  assert.doesNotMatch(JSON.stringify(saved(await make('', '1990')).raw), /foster|step|"via"/);
+});
+test('a marriage that ended, one that never was, and one with no date', async () => {
+  const two = d => [who('A', 'Basil /Corrie/', d ? '1900' : '1970', d), who('B', 'Hilda /Venn/', d ? '1902' : '1972', d)], of = async (d, ...more) => { const {raw, of} = saved(await ged(two(d), fam('F', 'A', 'B', ...more))), {id, ...s} = of('Basil Corrie').spouses[0]; assert.deepEqual(readTree(raw).people[0].spouses[0], {id, ...s}); return s; };
+  assert.deepEqual(await of('1988', '1 MARR', '2 DATE 1923', '1 DIV', '2 DATE 1930'), {married: '1923', ended: true, wed: true}); for (const d of ['1 DIV Y', '1 DIV', '1 ANUL', '1 EVEN\n2 TYPE Divorce']) assert.equal((await of('1988', '1 MARR Y', d)).ended, true, d);
+  assert.deepEqual(await of('1988', '1 MARR'), {wed: true}); assert.deepEqual(await of('1988'), {}); assert.deepEqual(await of('1988', '1 DIV N'), {}); assert.deepEqual(await of('1988', '1 MARR', '2 DATE 1923', '1 DIV', '2 DATE 1930', '1 MARR', '2 DATE 1935'), {married: '1923', wed: true}); // they married again
+  for (const n of ['1 EVEN\n2 TYPE Never married', '1 _STAT Not Married', '1 NO MARR']) assert.deepEqual(await of('1988', n), {wed: false}, n);
+  assert.deepEqual(await of('', '1 MARR', '2 DATE 1994', '1 DIV', '2 DATE 1999'), {}); assert.deepEqual(await of('1988', '1 MARR', '1 DIV Y', '2 RESN confidential'), {wed: true});
+});
+test('names with the family name first, and names that are not numbers', async () => {
+  for (const [raw, name, given, first] of [['/Nguyễn/ Văn Hùng', 'Nguyễn Văn Hùng', 'Văn Hùng', true], ['/Kovács/ Iván', 'Kovács Iván', 'Iván', true], ['/Yang/ Xi', 'Yang Xi', 'Xi', true], ['/Trần/ Vi', 'Trần Vi', 'Vi', true], ['/Smith/ III', 'Unknown Smith III', '', undefined], ['/Smith/ Jr.', 'Unknown Smith Jr.', '', undefined], ['Ann /Moss/ III', 'Ann Moss III', 'Ann', undefined], ['Moss, Ann', 'Ann Moss', 'Ann', undefined], ['Ann Moss, Jr', 'Ann Moss, Jr', 'Ann Moss, Jr', undefined], ['MOSS Ann', 'MOSS Ann', 'Ann', true], ['Edward, Duke of Hill', 'Edward, Duke of Hill', 'Edward, Duke of Hill', undefined]]) {
+    const p = (await ged('0 @A@ INDI', '1 NAME ' + raw)).people[0]; assert.equal(p.name, name); assert.equal(p.x.given, given, raw); assert.equal(p.familyFirst, first, raw);
+  }
+  const t = await ged(who('A', '/Phạm/ Ngọc Lan', '1990', '')), get = mode => saved(t, {mode}).raw.people[0]; assert.equal(get('names').familyFirst, true); assert.equal(get('living').familyFirst, undefined); assert.equal(get('first').familyFirst, undefined); assert.equal(get('first').name, 'Ngọc Lan'); const w = createWork(); w.begin(readTree(saved(t).raw)); assert.equal(w.compose().raw.people[0].familyFirst, true); w.set({mode: 'first'}, 'x'); assert.equal(w.compose().raw.people[0].name, 'Ngọc Lan');
+});
+test('nicknames and married names are kept', async () => {
+  const of = async (...rows) => (await ged(who('A', 'Agnes May /Dorn/', '1900', '1980'), ...rows)).people[0].x, x = await of('1 NAME Agnes May /Dorn/', '2 NICK "Nessie"', '2 _AKA Granny Bun', '2 _MARNM Vell', '1 NAME Agnes /Vell/', '1 NAME Agnes May /Dorn/');
+  assert.deepEqual(x.aka, ['Agnes Vell', 'Agnes May Vell', 'Nessie', 'Granny Bun']); assert.equal(x.facts[0], 'Also recorded as Agnes Vell, Agnes May Vell, Nessie, Granny Bun.'); assert.deepEqual((await of('1 NAME Agnes /Dorn/', '2 NICK May', '2 _MARNM Agnes /Vell/')).aka, ['Agnes Dorn', 'Agnes Vell']); assert.deepEqual((await of()).aka, []);
+});
+test('stories beside events and marriages come with the notes, never by themselves', async () => {
+  const rows = d => [who('A', 'Ida /Wren/', '1892', '1970', '2 CAUS Heart failure', '2 NOTE She was singing.', '1 EVEN Drove an ambulance', '2 TYPE Service', '2 DATE 1917', '2 PLAC Rouen', '1 _MILT Third Foot', '1 EDUC Hill School', '1 EVEN secret thing', '2 RESN confidential', '1 EVEN ida@example.org', '2 TYPE Email', '1 CENS', '1 RESI', '1 RESI'), who('B', 'Paul /Moss/', d ? '1890' : '1930', d), fam('F', 'A', 'B', '1 MARR', '2 NOTE They married twice.')];
+  const t = await ged(rows('1960')), on = saved(t, {notes: true}); assert.equal(saved(t).of('Ida Wren').bio, ''); assert.equal(on.of('Ida Wren').bio, 'Service: Drove an ambulance (1917, Rouen).\n\nMilitary service: Third Foot.\n\nSchool: Hill School.\n\nCause of death: Heart failure.\n\nShe was singing.\n\nThey married twice.'); assert.equal(on.of('Paul Moss').bio, 'They married twice.');
+  assert.deepEqual(t.unused, [{text: 'Homes and addresses', count: 2}, {text: 'Census entries', count: 1}]); const l = saved(await ged(rows('')), {notes: true}); assert.doesNotMatch(JSON.stringify(l.raw), /twice/); assert.equal(l.w.keeper.tell('p1', l.w.person('p1').x.note), l.of('Ida Wren').bio); // what they read is what is saved
+});
+test('a long story ends after a whole sentence, and is named', async () => {
+  const say = n => Array.from({length: n}, (_, i) => 'Entry ' + i + ' says that Paul went down to the harbour in the rain.').join(' '), of = async note => { const t = await ged(who('A', 'Paul /Moss/', '1850', '1920', '1 NOTE ' + note)), o = saved(t, {notes: true}); return [o.raw.people[0].bio, o.cut]; };
+  const [a, c0] = await of(say(150)); assert.equal(a, say(150)); assert.deepEqual(c0, []); const [b, c1] = await of(say(600)); assert.ok(b.length > 19000 && b.length <= 20000); assert.match(b, /in the rain\.$/); assert.deepEqual(c1, ['p1']); const [c, c2] = await of('word '.repeat(9000)); assert.match(c, /word…$/); assert.deepEqual(c2, ['p1']);
+});
+test('notes hidden twice in web marks are cleaned once more', () => {
+  assert.equal(plainText('&lt;p&gt;She sang &amp;amp; danced.&lt;/p&gt;&lt;p&gt;Often.&lt;/p&gt;'), 'She sang & danced.\nOften.'); assert.equal(plainText('<p>He wrote &lt;b&gt; on the page.</p>'), 'He wrote <b> on the page.'); assert.equal(plainText('5 &lt; 6 &amp;amp; 7'), '5 < 6 &amp; 7');
+});
+test('a baby who was stillborn is not counted as living', async () => {
+  const b = (...rows) => ged('0 @A@ INDI', ...rows), dead = async (...rows) => saved(await b(...rows)).raw.people[0]; for (const rows of [['1 NAME Clara /Vogel/', '1 BIRT', '2 DATE 1981', '2 TYPE Stillborn'], ['1 NAME Clara /Vogel/', '1 BIRT', '2 DATE 1981', '2 NOTE Stillborn.'], ['1 NAME Clara /Vogel/', '1 BIRT', '2 DATE 1981', '1 EVEN', '2 TYPE Stillbirth', '2 DATE 1981'], ['1 NAME Clara /Vogel/', '1 BIRT', '2 DATE 1981', '1 DEAT', '2 TYPE stillborn'], ['1 NAME Stillborn /Vogel/', '1 BIRT', '2 DATE 1981']]) { const p = await dead(...rows); assert.equal(p.living, false, rows.join()); assert.equal(p.birth, '1981'); assert.equal(p.death, ''); }
+  for (const rows of [['2 NOTE Her twin was stillborn'], ['2 NOTE Born after a stillborn brother.'], ['2 TYPE Not stillborn'], ['1 EVEN', '2 TYPE Stillbirth', '2 DATE 2009'], ['1 EVEN', '2 TYPE Stillbirth', '1 FAMS @F@']]) assert.equal((await dead('1 NAME Clara /Vogel/', '1 BIRT', '2 DATE 1981', ...rows)).living, true, rows.join());
 });

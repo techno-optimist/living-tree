@@ -10,7 +10,7 @@ Tell us in private instead:
 
 Please do not attach a real family file, a saved tree, or a picture with real names. A tiny file with made-up people shows the problem just as well. `test/fixtures/` has some to start from.
 
-The newest version is the one that gets fixes. A page you have already saved does not change by itself. To get a fix, open the newest page, bring your saved tree into **Make your own**, and save it again.
+The newest version is the one that gets fixes. A page you have already saved does not change by itself. To get a fix, open the newest page, bring your saved tree into **Make your own**, and save it again. The people and notes your family added come along.
 
 ## What counts
 

@@ -1,5 +1,6 @@
-// Find a person by name or year. Used in the top bar and in every "who?" question.
+// Find a person by name, nickname, married name or year. Used in the top bar and in every "who?" question.
 import {PEOPLE, BY_ID, yr} from '../data.js';
+import {alsoNamed} from '../story/words.js';
 import {h, icon} from './dom.js';
 import {pretty, toHeart, years, cap} from './facts.js';
 
@@ -8,14 +9,16 @@ const norm = s => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').replac
 let index = null; export const stale = () => { index = null; };
 const LINE = {trunk: 5, branch: 1.5, root: .8, side: 0};
 export function find(q, limit = 8, skip) {
-  index ||= PEOPLE.map(p => ({p, words: norm(p.name).split(/[\s-]+/).filter(Boolean), y: p.living ? '' : yr(p.birth) + ' ' + yr(p.death)}));
+  index ||= PEOPLE.map(p => ({p, words: norm(p.name).split(/[\s-]+/).filter(Boolean), also: p.living ? [] : norm(alsoNamed(p.bio).join(' ')).split(/[\s-]+/).filter(Boolean), y: p.living ? '' : yr(p.birth) + ' ' + yr(p.death)}));
   const t = norm(q).split(/[\s-]+/).filter(Boolean); if (!t.length) return [];
   const out = [];
   for (const e of index) {
     if (skip?.(e.p)) continue; let s = LINE[e.p.line] || 0, ok = true;
     t.forEach((w, i) => {
       if (!ok) return; let b = 0;
-      e.words.forEach((x, j) => { const v = x === w ? 4 : x.startsWith(w) ? 2.5 : (w.length > 2 || /[^\x00-\u{24f}]/u.test(w)) && x.includes(w) ? .8 : 0; b = Math.max(b, v && v + (i === 0 && j === 0 ? 1 : 0)); });
+      const fits = x => x === w ? 4 : x.startsWith(w) ? 2.5 : (w.length > 2 || /[^\x00-\u{24f}]/u.test(w)) && x.includes(w) ? .8 : 0;
+      for (const x of e.also) b = Math.max(b, fits(x) * .8); // a nickname or a married name, a little after the name itself
+      e.words.forEach((x, j) => { const v = fits(x); b = Math.max(b, v && v + (i === 0 && j === 0 ? 1 : 0)); });
       if (!b && /^\d{3,4}$/.test(w) && e.y.includes(w)) b = 3;
       b ? s += b : ok = false;
     });
