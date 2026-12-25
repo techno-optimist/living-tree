@@ -102,3 +102,21 @@ test('a file that hides the living as "Living Tarrant" gives nobody the name Liv
   assert.doesNotMatch(all, /\bLiving\b|\bPrivate\b/); assert.ok(!chapters.some(c => c.kind === 'name'));
   const kept = film({config: {heart: ['a'], now: 2026}, people: [person('a', 'Livingston Hill', {birth: '1850', death: '1900'}), l('b', 'Livia Hill', {parents: ['a']})]}).chapters.map(text).join('\n'); assert.match(kept, /Livingston/); assert.match(kept, /Livia/); // other names are left as they are
 });
+const PAIR = [person('a', 'Tom Lane', {sex: 'M', birth: '1901', death: '1970', spouses: [{id: 'b', married: '1922'}]}), person('b', 'Ada Moss', {sex: 'F', birth: '1903', death: '1980'})], hid = (id, name = 'Living', o = {}) => person(id, name, {living: true, ...o}), under = {parents: ['a', 'b']};
+test('a name the family chose not to show is not called lost', () => {
+  for (const name of ['Living', 'Private', 'Living /Tarrant/']) {
+    const one = whole(film({config: {heart: ['x', 'b'], now: 2026}, people: [person('b', 'Ruth Quill', {sex: 'F', birth: '1925', death: '2012', spouses: [{id: 'x'}]}), hid('x', name, {sex: 'M'}), hid('c', name, {parents: ['x', 'b']}), hid('d', name, {parents: ['x', 'b']})]}));
+    assert.doesNotMatch(one, /is lost|are lost|\bLiving\b|\bPrivate\b/); assert.match(one, /Ruth Quill and someone whose name is not shown here/); assert.match(one, /^The heart of the tree$/m); assert.match(one, /^Two people whose names are not shown here\.$/m);
+    // the heart is living, and the parents have died
+    const two = whole(film({config: {heart: ['x', 'y'], now: 2026}, people: [...PAIR, hid('x', name, {...under, spouses: [{id: 'y'}]}), hid('y', name), hid('c', name, {parents: ['x', 'y']})]})); assert.match(two, /This person’s parents were Tom Lane and Ada Moss\./); assert.doesNotMatch(two, /here’s|is lost|no this person|[.] (someone|two people)/);
+  }
+  assert.match(whole(film({config: {heart: ['x'], now: 2026}, people: [person('x', 'Unknown', {birth: '1850', death: '1900'}), person('y', 'Ada Hill', {parents: ['x'], birth: '1880', death: '1950'})]})), /[Ss]omeone whose name is lost/);
+});
+test('Stillborn, Baby and Infant Son are not told as names', () => {
+  const of = (...kids) => film({config: {heart: ['a', 'b'], now: 2026}, people: [...PAIR, ...kids]}), kid = (id, name, birth = '', death = '', o = {}) => person(id, name, {...under, birth, death, ...o});
+  for (const n of ['Stillborn Lane', 'Baby Lane', 'Infant Son /Lane/', 'Baby Girl Lane', 'Unnamed Infant Lane', 'Daughter Lane', 'Stillborn']) { const f = of(kid('c', n, '1924', '1924'), hid('d', 'Bo Lane', under)), t = whole(f), c = f.chapters.find(c => c.id === 'not-forgotten'); assert.match(t, /^Bo and a baby\.$/m, n); assert.equal(c.lines[0], 'A baby came in 1924, and is remembered here.'); assert.doesNotMatch(t, /Stillborn|Infant|Baby|Daughter|Say the name|^For /m, n); }
+  const three = whole(of(...['1922', '1924', '1926'].map((y, i) => kid('s' + i, 'Stillborn Lane', y, y)))); assert.match(three, /^Three babies\.$/m);
+  assert.match(whole(of(kid('c', 'Stillborn John Lane', '1924', '1924'))), /^John came in 1924, and is remembered here\.$/m); assert.match(whole(of(kid('c', 'Son Lane'), kid('d', 'Bo Lane'))), /^Bo and a son\.$/m); // with no dates, nobody knows how old he was
+  // names, also when they look like such a word
+  for (const [n, o] of [['Son Lane', {birth: '1924', death: '1990'}], ['Baby Lane', {birth: '1924', death: '1999'}], ['Boyd Lane', {birth: '1924', death: '1924'}], ['Julia Child', {birth: '1924', death: '1925'}], ['Sonny Lane', {}], ['Infanta Lane', {}], ['Son Nguyen', {living: true}], ['Girlie Lane', {}]]) assert.match(whole(of(kid('c', n, '', '', o), kid('d', 'Bo Lane'))), new RegExp('\\b' + n.split(' ')[0] + '\\b'), n);
+});
