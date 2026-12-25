@@ -4,7 +4,7 @@ import {CSS} from './maker/style.js';
 import {h, btn, box, plural, names} from './maker/parts.js';
 import {createWork} from './maker/work.js';
 import {createSapling} from './maker/sapling.js';
-import {bring, heart, living, yours, save, counts, problem} from './maker/steps.js';
+import {bring, brings, heart, living, yours, save, counts, problem} from './maker/steps.js';
 import {openFile, readTree} from './import/open.js';
 import * as store from './ui/store.js';
 
@@ -42,10 +42,11 @@ export function openMaker(app = {}) {
     const start = () => { if (mine) work.begin(mine, 'opening this tree'); }, act = (label, go, gold) => ({label, gold, go: () => { ctx.ask = null; go?.(); draw(true); }}), plain = label => act(label, () => work.begin(t));
     if (t.kind === 'gedcom') { const {sure, both} = work.judge(t, people); if (sure === 'other' || (held && sure === 'same')) return null;
       return {title: 'Is this a newer file of the same family?', text: [(both ? plural(both, 'person is', 'people are') + ' in this file and in ' : 'We could not find the same people in this file and in ') + title + '.', 'If it is the same family, we keep your words, photos and book, and the people your family added.'], acts: [act('Yes, the same family', () => { start(); work.begin(t, 'opening a newer file', {}, {same: true}); }, true), plain('No, another family'), act('Stop, change nothing')]}; }
-    if (t.kind !== 'tree' || !t.config.id || t.config.id !== (held ? s.base.id : own.id)) return null; const probe = held ? work : Object.assign(createWork(), {changed() {}}); if (mine) probe.begin(mine); const r = probe.look(t), some = r.joined.length + r.notes.length;
-    return {title: 'This is another copy of ' + title, text: [r.joined.length > 0 && 'It has ' + plural(r.joined.length, 'person', 'people') + ' that your tree does not have: ' + names(r.joined.map(p => p.name)) + '.', r.notes.length > 0 && 'It has ' + plural(r.notes.length, 'new note', 'new notes') + ' for the time capsule.', r.rest.length > 0 && 'We cannot see where these belong in your tree, so they stay in the copy: ' + names(r.rest.map(p => p.name)) + '.', r.left.length > 0 && 'You took these out before, so they stay out: ' + names(r.left.map(p => p.name)) + '.', !some && 'Nobody new was added in it, and there are no new notes.'].filter(Boolean),
+    if (t.kind !== 'tree' || !t.config.id || t.config.id !== (held ? s.base.id : own.id)) return null; const probe = held ? work : Object.assign(createWork(), {changed() {}}); if (mine) probe.begin(mine); const r = probe.look(t), some = r.joined.length + r.notes.length + r.more.any, b = brings(r.brings);
+    return {title: 'This is another copy of ' + title, text: [r.joined.length > 0 && 'It has ' + plural(r.joined.length, 'person', 'people') + ' that your tree does not have: ' + names(r.joined.map(p => p.name)) + '.', r.notes.length > 0 && 'It has ' + plural(r.notes.length, 'new note', 'new notes') + ' for the time capsule.', ...b.come, r.rest.length > 0 && 'We cannot see where these belong in your tree, so they stay in the copy: ' + names(r.rest.map(p => p.name)) + '.', r.left.length > 0 && 'You took these out before, so they stay out: ' + names(r.left.map(p => p.name)) + '.', r.shut > 0 && plural(r.shut, 'note was', 'notes were') + ' left out of the time capsule before, so ' + (r.shut === 1 ? 'it stays' : 'they stay') + ' out.', ...b.stay, !some && (b.stay.length ? 'There is nothing else in it that we can add.' : 'We found nothing new in it.')].filter(Boolean),
       acts: [some > 0 && act('Add them to my tree', () => { start(); work.join(t); }, true), act(some ? 'Open this copy instead' : 'Open this copy', () => work.begin(t), !some), act('Stop, change nothing')].filter(Boolean)};
   }
+  if (own && work.s.own) work.forget(store.gone()); // and a note may have been removed
   // somebody may have used Add yourself since the maker was last open
   if (own && work.s.own && (r => r.joined.length || r.notes.length)(work.look(own.read(), true))) work.join(own.read(), 'adding who joined the tree', true);
   function top() { page.scrollTop = 0; mid.scrollTop = 0; page.querySelector('h2')?.focus({preventScroll: true}); }

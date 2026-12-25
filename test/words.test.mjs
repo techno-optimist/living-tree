@@ -1,0 +1,80 @@
+// Whose words are these? What a newer file may replace, and what another copy may bring. Everyone here is invented.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {typed} from '../src/maker/words.js';
+import {parseGedcom} from '../src/import/gedcom.js';
+import {readTree} from '../src/import/open.js';
+import {createWork} from '../src/maker/work.js';
+import {addedId, hash, drawers, mergeAdded, readAdded} from '../src/import/added.js';
+import {match} from '../src/import/same.js';
+
+test('stories that begin like a line from a file stay whole', () => {
+  for (const t of ['Arrived in Boston with one suitcase and a sewing machine. She sewed shirts by lamplight for eleven winters.', 'Left home at fourteen to work on the boats. He wrote to his mother every Sunday until she died.', 'Arrived with one suitcase. He slept in the bakery for a year.', 'Christened in the little chapel while the snow fell.', 'Christened in 1870, the ninth of eleven.', 'Baptized twice, as the first book was lost.', 'Left everything behind.', 'Left home in 1890, a boy of twelve.', 'Left Bergen with a fiddle.', 'Became a citizen and never stopped talking about it.', 'Became a citizen in 1911, and danced all night.', 'Also recorded as a brave man in the town paper.', 'Also recorded as Mabel by her neighbours, who never learned to spell it.', 'Work in the records: clockmaker, and he could mend any clock in the valley.', 'Work in the records: he kept the lighthouse.', 'The records also name her as the first to vote.', 'Arrived in May.', 'Arrived in Boston.', 'Arrived late.\n\nLeft early.'])
+    assert.deepEqual(typed(t, {x: {facts: []}}), {bio: t, noted: false, old: []}, t);
+});
+test('lines from the older file go when the new file has its own, and the words beside them stay', () => {
+  for (const t of ['Christened in 1870.', 'Christened on 12 Mar 1871, St. Olaf, Bergen, Norway.', 'Baptized in about 1871, Stoke upon Trent, England.', 'Left home before 1890.', 'Left home between 1890 and 1892, Bergen.', 'Arrived in 1891, Boston, Massachusetts.', 'Arrived from 1891 to 1893, New York.', 'Became a citizen in Mar 1899, Washington, D.C..', 'Also recorded as Mabel Rose, Mrs. Dunmore, “May” Dunmore.', 'Work in the records: clockmaker, night watchman.', 'The records also name Rolf Eng as a step-parent.', 'The records also name Rolf J. Eng and Ada Eng as parents.'])
+    { const r = typed(t + ' He could mend any clock in the valley.', {x: {facts: []}}); assert.equal(r.bio, 'He could mend any clock in the valley.', t); assert.deepEqual(r.old, [t]); }
+  const facts = ['Work in the records: clockmaker.', 'Arrived in New York.']; assert.deepEqual(typed('Work in the records: clockmaker. He never took money from a widow.', {x: {facts}}), {bio: 'He never took money from a widow.', noted: false, old: []});
+  assert.deepEqual(typed('Arrived in Boston. She sang.', {x: {facts}}), {bio: 'She sang.', noted: false, old: ['Arrived in Boston.']}); // the new file says where
+  assert.equal(typed('One line.\nAnother line.\n\nChristened in 1870.\n\nLast words.', {x: {facts: []}}).bio, 'One line.\nAnother line.\n\nLast words.');
+});
+
+const ged = async s => ({kind: 'gedcom', ...await parseGedcom('0 HEAD\n1 GEDC\n2 VERS 5.5.1\n' + s + '\n0 TRLR\n')}), json = v => JSON.parse(JSON.stringify(v));
+const person = (x, name, sex, birth, death) => '0 @' + x + '@ INDI\n1 NAME ' + name + '\n1 SEX ' + sex + (birth ? '\n1 BIRT\n2 DATE ' + birth : '') + (death ? '\n1 DEAT\n2 DATE ' + death : ''), family = (x, h, w, ...c) => '0 @' + x + '@ FAM' + (h ? '\n1 HUSB @' + h + '@' : '') + (w ? '\n1 WIFE @' + w + '@' : '') + c.map(k => '\n1 CHIL @' + k + '@').join('');
+const CORE = {A: ['Arne /Quillfeather/', 'M', '4 MAY 1870', '1940'], S: ['Signe /Tolliver/', 'F', '1873', '1951'], E: ['Edvard /Quillfeather/', 'M', '1899', '1970'], M: ['Mabel /Dunmore/', 'F', '1902', '1985'], T: ['Tobias /Quillfeather/', 'M', '1928', '2001'], G: ['Greta /Ashlock/', 'F', '1931', '2010'], N: ['Nora /Quillfeather/', 'F', '1958', ''], O: ['Owen /Quillfeather/', 'M', '1961', '']}, FAMS = [['F1', 'A', 'S', 'E'], ['F2', 'E', 'M', 'T'], ['F3', 'T', 'G', 'N', 'O']];
+const file = (over = {}, more = [], fams = FAMS) => ged([...Object.entries({...CORE, ...over}).filter(e => e[1]).map(([k, v]) => person(k, ...v)), ...more, ...fams.map(a => family(...a))].join('\n'));
+const start = async () => { const w = createWork(); w.begin(await file()); return w; }, id = (w, name) => w.s.people.find(p => p.name.startsWith(name))?.id, bio = (w, name, t) => w.set({people: w.s.people.map(p => p.id === id(w, name) ? {...p, bio: t} : p)}, 'x'), saved = w => json(w.compose().raw), change = (raw, gone = []) => { const w = createWork(); w.begin({...readTree(json(raw), [], raw.notes || []), kind: 'own', trust: true, gone: [...(raw.gone || []), ...gone]}); return w; }, got = (raw, name) => raw.people.find(p => p.name.startsWith(name));
+const png = c => 'data:image/png;base64,' + c.repeat(4), page = (title, text, o = {}) => ({key: title + text, title, text, photo: '', ...o}), photo = (id, c, people = [], o = {}) => ({id, src: png(c), w: 1, h: 1, caption: '', people, kind: 'family', ...o});
+
+test('a newer file keeps stories, and says which old lines it left out', async () => {
+  const w = await start(), sewed = 'Arrived in Boston with one suitcase. She sewed shirts by lamplight for eleven winters.'; bio(w, 'Signe', sewed); bio(w, 'Edvard', 'Christened in 1899, Bergen. He wrote every Sunday.'); const c = change(saved(w)); c.begin(await file({A: ['Arne /Quillfeather/', 'M', '4 MAY 1870', '1941']})); const raw = saved(c);
+  assert.equal(got(raw, 'Signe').bio, sewed); assert.equal(got(raw, 'Edvard').bio, 'He wrote every Sunday.'); assert.deepEqual(c.s.report.lines, [{name: 'Edvard Quillfeather', text: 'Christened in 1899, Bergen.'}]);
+});
+test('somebody whose name was put right keeps their place, their portrait and their story', async () => {
+  const w = await start(); bio(w, 'Mabel', 'She kept bees.'); w.set({portraits: {[id(w, 'Mabel')]: png('A')}}, 'x'); const c = change(saved(w)), was = id(c, 'Mabel'); c.begin(await file({M: ['Amabel Rose /Dunmore/', 'F', '9 JUN 1902', '1985']})); let raw = saved(c); assert.equal(got(raw, 'Amabel').id, was); assert.equal(got(raw, 'Amabel').bio, 'She kept bees.'); assert.deepEqual(Object.keys(raw.photos.portraits), [was]); assert.deepEqual(c.s.report.gone, []);
+  const h = change(saved(w)); h.set({people: h.s.people.map(p => p.name === 'Arne Quillfeather' ? {...p, name: 'Arnold Johan Quillfeather', bio: 'He mended clocks.'} : p)}, 'x'); const d = change(saved(h)); d.begin(await file()); assert.equal(got(saved(d), 'Arne').bio, 'He mended clocks.'); // and the other way round
+  // a living person's old name is still known in the words of the family
+  const o = await start(); bio(o, 'Greta', 'Nora Quillfeather lives in Leeds. Greta sang.'); const p = change({...saved(o), people: saved(o).people.map(q => q.name.startsWith('Greta') ? {...q, bio: 'Nora Quillfeather lives in Leeds. Greta sang.'} : q)}); p.begin(await file({N: ['Honora /Vane/', 'F', '1958', '']})); assert.equal(got(saved(p), 'Greta').bio, 'Greta sang.');
+});
+test('nobody is taken for somebody else because they stand in the same place', () => {
+  const P = (id, name, o = {}) => ({id, name, sex: 'F', birth: '', death: '', parents: [], spouses: [], x: {}, ...o}), home = (x, wife, kid = {}) => [P('h' + x, 'Per Moss', {sex: 'M', birth: '3 May 1870', spouses: [{id: 'w' + x}]}), {...wife, id: 'w' + x}, P('c' + x, 'Bo Moss', {birth: '1899', parents: ['h' + x, 'w' + x], ...kid})], at = (a, b) => match(a, b).get('w1');
+  const wed = (a, b) => at(home(1, P('', ...a)), home(2, P('', ...b)));
+  assert.equal(wed(['Mabel Dunmore', {birth: '1902'}], ['Amabel Rose Dunmore', {birth: '9 Jun 1902'}]), 'w2'); assert.equal(wed(['Ann Hill'], ['Ann Moss']), 'w2'); assert.equal(wed(['Kitty Hill', {birth: '4 May 1871'}], ['Catherine Hale', {birth: '4 May 1871'}]), 'w2');
+  for (const [a, b] of [[['Mabel Dunmore'], ['Ingrid Holt']], [['Mabel Dunmore', {birth: '1902'}], ['Ingrid Holt', {birth: '1903'}]], [['Mabel Dunmore', {birth: 'about 1902'}], ['Ingrid Holt', {birth: 'about 1905'}]], [['Mabel Dunmore', {birth: '1902'}], ['Mabel Holt', {birth: '1920'}]], [['Mabel Dunmore', {sex: 'F'}], ['Mabel Dunn', {sex: 'M'}]], [['Mabel Dunmore'], ['Unknown']]]) assert.equal(wed(a, b), undefined, a[0] + ' ' + b[0]);
+  // twins share a birthday
+  const kids = (x, ...n) => [P('f' + x, 'Per Moss', {sex: 'M', birth: '3 May 1870'}), ...n.map((t, i) => P('k' + x + i, t, {birth: '1 Feb 1900', parents: ['f' + x]}))]; for (const [a, b] of [['Ann Moss', 'Tilda Moss'], ['Martha Moss', 'Mary Moss'], ['Jon Moss', 'Joseph Moss'], ['Ida Moss', 'Clara Moss'], ['Rolf Moss', 'Ruth Moss']]) assert.equal(match(kids(1, a), kids(2, b)).get('k10'), undefined, a + ' ' + b);
+  assert.equal(match(kids(1, 'Mabel Moss'), kids(2, 'Amabel Rose Moss', 'Tilda Moss')).get('k10'), 'k20');
+});
+test('the report names what was lost with somebody, and whose link is gone', async () => {
+  const w = await start(), hazel = {id: addedId(), name: 'Hazel Dunmore', sex: 'F', parents: [id(w, 'Mabel'), id(w, 'Edvard')], spouses: []}; bio(w, 'Mabel', 'She kept bees.'); w.set({portraits: {[id(w, 'Mabel')]: png('A')}}, 'x'); const c = createWork(); c.begin({...readTree(saved(w), [hazel]), kind: 'own', trust: true}); c.begin(await file({M: null}, [], [FAMS[0], ['F2', 'E', '', 'T'], FAMS[2]]));
+  assert.deepEqual(c.s.report.gone, ['Mabel Dunmore (with a portrait and a story)']); assert.deepEqual(c.s.report.loose, ['Hazel Dunmore (no link to Mabel Dunmore now)']); assert.deepEqual(c.person(hazel.id).parents.map(c.nameOf), ['Edvard Quillfeather']);
+});
+test('after a save, the family is shown everyone who may be somebody they took out', async () => {
+  const w = await start(); assert.equal(change(saved(w)).s.report, null); const plain = change(saved(w)); plain.begin(await file({}, [person('X', 'Ivo /Quillfeather/', 'M', '1990')], [...FAMS.slice(0, 2), ['F3', 'T', 'G', 'N', 'O', 'X']])); assert.equal(plain.s.report.taken, false);
+  w.takeOut(id(w, 'Owen')); const raw = saved(w); assert.doesNotMatch(JSON.stringify(raw), /Owen/); const c = change(raw); c.begin(await file()); assert.equal(c.s.report.taken, true); assert.deepEqual(c.s.report.freshIds.map(c.nameOf), ['Owen Quillfeather']);
+  c.begin(await file({A: ['Arne /Quillfeather/', 'M', '4 MAY 1870', '1941']})); assert.deepEqual(c.s.report.freshIds.map(c.nameOf), ['Owen Quillfeather']); // still asked after one more file, and after another copy
+  c.join(readTree(raw)); assert.deepEqual([c.s.report.taken, c.s.report.freshIds.length], [true, 1]); c.takeOut(id(c, 'Owen')); assert.doesNotMatch(JSON.stringify(saved(c)), /Owen/);
+});
+test('what a relative added to a copy comes along where nothing is in its way', async () => {
+  const w = await start(); bio(w, 'Arne', 'He mended clocks.'); w.set({book: [page('Bread', 'Flour and water.'), page('Boats', 'Three of them.')], gallery: [photo('g1', 'A')], portraits: {[id(w, 'Arne')]: png('B')}}, 'x'); const raw = saved(w), sis = change(raw);
+  bio(sis, 'Greta', 'She sang in the kitchen. Owen Quillfeather works in Hull.'); bio(sis, 'Arne', 'He broke clocks.'); sis.set({book: [{...sis.s.book[0], text: 'Flour, water and salt.'}, sis.s.book[1], page('Plum dumplings', 'Two pounds of plums.', {photo: 'g2'})], gallery: [...sis.s.gallery, photo('g2', 'C', [id(sis, 'Greta')])], portraits: {...sis.s.portraits, [id(sis, 'Greta')]: png('D')}, to: 'Nan Greta'}, 'x');
+  const copy = readTree(saved(sis)), mine = change(raw), r = mine.look(copy); assert.deepEqual([r.brings.any, r.brings.pages, r.brings.photos, r.brings.stories, r.brings.faces], [4, ['Plum dumplings'], 1, ['Greta Ashlock'], ['Greta Ashlock']]); assert.deepEqual([r.brings.stay.stories, r.brings.stay.pages, r.brings.stay.first], [['Arne Quillfeather'], 1, true]);
+  mine.join(copy); const now = saved(mine); assert.deepEqual(now.book.map(b => b.title), ['Bread', 'Boats', 'Plum dumplings']); assert.equal(now.book[0].text, 'Flour and water.'); assert.equal(now.book[2].photo, 'g2'); assert.equal(now.photos.gallery.length, 2); assert.equal(got(now, 'Greta').bio, 'She sang in the kitchen.'); assert.equal(got(now, 'Arne').bio, 'He mended clocks.'); assert.equal(now.photos.portraits[got(now, 'Greta').id], png('D')); assert.equal(now.config.dedication, undefined);
+  const twice = change(now).look(copy); assert.equal(twice.brings.any, 0); const same = change(raw).look(readTree(raw)); assert.deepEqual([same.brings.any, same.brings.stay], [0, {stories: [], faces: [], dates: [], pages: 0, photos: 0, shy: 0, apart: []}]);
+});
+test('a copy never brings something about somebody who counts as living here', async () => {
+  const w = await start(), raw = saved(w), sis = change(raw); sis.set({over: {[id(sis, 'Nora')]: 'passed'}}, 'x'); const nora = id(sis, 'Nora'); sis.set({people: sis.s.people.map(p => p.id === nora ? {...p, birth: '3 May 1958', bio: 'She was a nurse in Hull.'} : p), portraits: {[nora]: png('A')}, gallery: [photo('g1', 'B', [nora]), photo('g2', 'C', ['nobody-here'])]}, 'x');
+  const mine = change(raw), copy = readTree({...saved(sis), photos: {portraits: {[nora]: png('A')}, gallery: [photo('g1', 'B', [nora]), photo('g2', 'C', ['nobody-here'])]}}), r = mine.look(copy); assert.equal(r.brings.any, 0); assert.deepEqual([r.brings.stay.stories, r.brings.stay.faces, r.brings.stay.shy], [['Nora Quillfeather'], ['Nora Quillfeather'], 2]); mine.join(copy); assert.doesNotMatch(JSON.stringify(saved(mine)), /1958|nurse|data:image/);
+  // a living person who is only in the copy, or has another name there, is still recognised in the new words
+  const more = change(raw), t = readTree(raw), g = got(raw, 'Greta').id; t.people.push({...t.people.find(p => p.name.startsWith('Owen')), id: 'p77', name: 'Ulla Penhallow'}); t.people = t.people.map(p => p.id === g ? {...p, bio: 'She sang. Ulla Penhallow is in Hull. Honora Vane has asthma.'} : p.name.startsWith('Nora') ? {...p, name: 'Honora Vane'} : p); assert.deepEqual(more.look(t).brings.stay.apart, ['Ulla Penhallow']); more.join(t); const s = saved(more); assert.equal(got(s, 'Greta').bio, 'She sang.'); assert.doesNotMatch(JSON.stringify(s), /Ulla|Honora/);
+});
+test('a note that was removed or left out does not come back', async () => {
+  const note = {id: 'note-a1', from: 'Ash', text: 'Do not keep this.', date: ''}, w = await start(), raw = {...saved(w), notes: [note]}, c = change(raw); c.set({noCapsule: true}, 'x'); const out = saved(c); assert.equal('notes' in out, false); assert.deepEqual(out.gone, [hash('note-a1')]);
+  const inside = readAdded({gone: out.gone}), drawer = {people: [], notes: [note], gone: []}; assert.deepEqual(mergeAdded(inside, drawer).notes, []); assert.deepEqual(change({...out, notes: [note]}).s.capsule, []); const again = change(out); assert.deepEqual(saved(again).gone, out.gone); assert.deepEqual([again.look(readTree(raw)).notes.length, again.look(readTree(raw)).shut], [0, 1]); c.set({noCapsule: false}, 'x'); assert.deepEqual([saved(c).notes, saved(c).gone], [[note], undefined]);
+  const held = change(raw); held.set({to: 'Nan'}, 'x'); held.forget([hash('note-a1')]); assert.doesNotMatch(JSON.stringify(held.compose().raw), /Do not keep/); held.undo(); assert.doesNotMatch(JSON.stringify(held.compose().raw), /Do not keep/); assert.deepEqual(held.s.shut, [hash('note-a1')]);
+});
+test('an older page of the same tree cannot remove what this one keeps', () => {
+  const who = n => ({id: addedId(), name: n, sex: 'F', parents: ['p1'], spouses: []}), bo = who('Bo'), kit = who('Kit'), text = (...people) => JSON.stringify({v: 1, people}); assert.deepEqual(drawers(text(kit), text(bo)).people.map(p => p.name), ['Kit', 'Bo']); assert.deepEqual(drawers(null, text(bo)).people.length, 1); assert.deepEqual(drawers(text(kit), null).people.length, 1); assert.deepEqual(drawers('{', '').people, []);
+  assert.deepEqual(drawers(text(kit, bo), JSON.stringify({people: [bo], gone: [kit.id]})).people.map(p => p.name), ['Bo']); // removed on the new page
+});
