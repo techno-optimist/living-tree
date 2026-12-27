@@ -45,7 +45,7 @@ It needs a fairly new browser, such as Chrome, Edge, Firefox or Safari. A tree c
 
 ## Your family’s privacy
 
-**Your file stays with you.** The page reads it on your device. There is no account, no server that takes your data, and nothing that watches you. You can switch the internet off first and it still works. If you open the example on a website, that website can see that you visited, as any website can. It cannot see your family.
+**Your file stays with you.** The page reads it on your device. There is no account, no server that takes your data, and nothing that watches you. You can switch the internet off first and it still works. A website that hosts the page can choose to keep what relatives add there. The file you download never sends anything. If you open the example on a website, that website can see that you visited, as any website can. It cannot see your family.
 
 **Living people are protected.** For anyone who may still be living, the finished page has only a name and their place in the family. No dates, no places, no notes about them. You can choose first names only, or no names at all. When we are not sure if someone is living, we count them as living. If your file says that someone came to a stepfather, a foster family or a guardian, and one of them may be living, the finished page does not say so. It only says son or daughter. The page shows you who, and you can leave that link out. These details are left out of the file, not hidden in it. The same goes for a page you build with the code in this project.
 
@@ -94,6 +94,7 @@ npm ci              # get what it needs
 npm test            # run the tests
 npm run build       # make dist/living-tree.html from the example family
 npm run check       # open that page in Chrome, wide and at phone size, and look for errors
+npm run check:family # open it as a website would, and add, take back and delete things
 ```
 
 Build a page from your own family file:
@@ -112,6 +113,7 @@ Both use the same rules about living people as the page does. `build.mjs` tells 
 | `src/engine/` | The tree of light, drawn with three.js |
 | `src/ui/` | Person pages, search, the river of time, adding people, saving a copy |
 | `src/story/` | Writes and plays the film |
+| `src/family/` | What relatives add when a website hosts the page |
 | `src/journeys/` | The globe |
 | `src/book.js` | The first words, the book, the time capsule |
 | `src/maker.js`, `src/maker/` | “Make your own” |

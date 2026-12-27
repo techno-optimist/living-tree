@@ -186,4 +186,52 @@ globalThis.livingTreeHost = {label: 'Save to our site', save: async raw => { /* 
 
 If `save` throws, the page shows the error's `message`. Without `livingTreeHost`, nothing changes.
 
+### What the family adds
+
+A site can also let relatives add a memory, a photo or a person while they look at the tree. They are small notes, laid over the tree and never written into it. Your site keeps them, and decides who may add. Set this before the app's script runs. It is read once, as the page starts:
+
+```js
+globalThis.livingTreeFramed = true;   // this page forgets everything when it closes, so do not ask for things it cannot keep
+globalThis.livingTreeHost = {family: {
+  notes: [{id, at, note}],            // at: when it came, in milliseconds
+  canAdd: true,                       // this visitor may add. Without it the notes are only shown
+  owner: false,                       // this visitor made the tree: they can take back or delete anything, and see what has no place
+  name: '', hint: '',                 // the visitor's name if you know it, and the words over the box for a memory
+  failed: false, adding: true,        // optional. failed: the notes did not load, so nothing can be added until the page is opened again. adding: false when nobody can add just now
+  unread: [],                         // optional, for the owner: ids of notes your site could not open. They can be deleted, all in one go
+  send: async (note, mediaIds, draft) => ({noteId, at}),   // rejects when it was not kept. The error's message is shown
+  sendFile: async (blob, step) => mediaId,          // step(part): from 0 to 1
+  get: async mediaId => blob,
+  erase: async noteId => {},          // only used for the owner
+  eraseMany: async noteIds => {},     // optional. Up to 100 at once. Without it, erase is called for each
+  unsent: yes => {},                  // optional. true while something typed here is not added yet, so your site can ask before the page is left
+  setName: name => {}
+}};
+```
+
+`id`, `noteId` and `mediaId` are 1 to 64 letters, digits, `-` or `_`. `send` may also answer `{noteId, at, gone: true}` to an `undo`: there was no room to keep it, so the note it names was deleted instead. The tree needs a `config.id`, or nothing can be added. Leave out `sendFile` and `get` and there is no button for photos.
+
+When the answer to a `send` is lost, the note may have been kept. `draft` is the same text for every try of one form. So when a `send` comes with a `draft` that you were not sure about, and the words are different now, take the first note away before you keep the new one. When a photo's file is not there any more, reject with an error whose `code` is `'media'`: the page sends the file again, once.
+
+| note | besides `v: 1`, `tree` (the `config.id`), `kind` and `by` (up to 60 letters) |
+| --- | --- |
+| `memory` | `person` (an id), `called` (their name then, for the owner to read), `text` (up to 4000) |
+| `photo` | `person`, `called`, `media`, `w` and `h` (up to 2000), `bytes` (up to 2 MB), `type` (always `image/jpeg`), `caption` (up to 600, or empty) |
+| `person` | `id` (`added-` and 12 to 40 small letters or digits), `name` (up to 80, with a letter in it, and no number, email or web address), `sex` (`M`, `F` or `U`), `parents` (up to two ids), `partner` (an id or empty). At least one of them is there |
+| `undo` | `note`: the id of the note it hides |
+
+The page checks every note before it sends it, and again when it reads it (`src/family/note.js`, which needs no other file, so your site can ask the same `checkNote(note, tree)`). A note that is not exactly right is left out by itself, and the owner can delete it. Ask it before you hand the notes to a frame in a message: a note nested thousands deep would stop the whole message. Your site must still decide who may send and delete: the page can only ask.
+
+- An `undo` hides a note on the page, for everyone but the owner. It is no lock: a note that you hand to the page can be read there with the browser’s tools. So leave out what was taken back for anyone but the owner, or let the owner delete it.
+- Deleting the `undo` shows it again, and that is how the owner does it. An `undo` of an `undo` does nothing.
+- `by` follows `config.shows` too: only the first name in a tree of first names, and nothing in a tree that shows no names of the living. `writer(by, shows)` in `note.js` does this.
+- Memories and photos are only shown for someone who has died in the tree as it is now. Nobody can be recorded as having died this way.
+- An added person counts as living. Their name follows `config.shows`. In a tree that shows no names of the living, people cannot be added.
+- A place is found by id, then by `config.settled`, and never by a name. What has no place is listed for the owner only, as “No place on the tree now”. So keep the notes when the owner saves a changed tree with the same `config.id`.
+- Photos are drawn again as a JPEG before they are sent, so nothing hidden in the file comes along.
+- When `family` is there and `save` is not, there is no **Change this tree**.
+- When `family` is there, the buttons to save a copy are gone, because a copy would not have the notes in it.
+
+With `livingTreeFramed` and no `save`, the page does not offer **Add yourself**, not even at the end of the film, and letters for the time capsule can be read but not written.
+
 People keep their `id` when a family uses **Change this tree**. When a family brings a newer GEDCOM file of the same family, the page looks for the same people by name, dates and close family (`src/import/same.js`). Someone whose name was put right is still found by a full birthday, or by the same partner and the same child. Those it is sure of keep their `id`. Everyone else gets one that was never used before. `scripts/import.mjs` starts a new tree each time, so do not match people by `id` across two files that it wrote.

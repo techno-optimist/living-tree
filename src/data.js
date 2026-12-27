@@ -19,4 +19,7 @@ export const yearsLabel=p=>{if(p.added)return'Added by family';if(p.living)retur
 export function addPerson(p){const base=(p.parents||[]).map(i=>BY_ID.get(i)).filter(Boolean),sp=(p.spouses||[]).map(s=>BY_ID.get(s.id)).filter(Boolean);
  const n={birth:'',birthPlace:'',death:'',deathPlace:'',burial:'',bio:'',sources:[],conflicts:[],confidence:'high',sex:'U',spouses:[],parents:[],...p,living:true,added:true,
   year:Math.min(NOW,base.length?Math.max(...base.map(b=>b.year))+28:sp[0]?.year??NOW-36),yearIsGuess:true,gen:base.length?base[0].gen+1:sp[0]?.gen??4,line:base.some(b=>b.line==='branch'||b.line==='trunk')?'branch':'side'};
- PEOPLE.push(n);BY_ID.set(n.id,n);index(n);for(const s of n.spouses){const o=BY_ID.get(s.id);if(o&&!o.spouses.some(z=>z.id===n.id))o.spouses.push({id:n.id})}return n}
+ const old=PEOPLE.find(q=>q.gone&&q.id===n.id),me=old?Object.assign(old,n,{gone:false}):n;if(!old)PEOPLE.push(n);BY_ID.set(n.id,me);index(me);for(const s of n.spouses){const o=BY_ID.get(s.id);if(o&&!o.spouses.some(z=>z.id===n.id))o.spouses.push({id:n.id})}return me}
+// Takes a guest off again. The drawing knows everyone by their number, so they keep their place in PEOPLE, marked as gone. Everything that counts or lists people asks everyone().
+export function dropPerson(id){const p=BY_ID.get(id);if(!p?.added)return;p.gone=true;BY_ID.delete(id);for(const a of kids.values()){const k=a.indexOf(id);if(k>=0)a.splice(k,1)}for(const s of p.spouses){const o=BY_ID.get(s.id);if(o)o.spouses=o.spouses.filter(z=>z.id!==id)}}
+export const everyone=()=>PEOPLE.filter(p=>!p.gone);

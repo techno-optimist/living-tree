@@ -31,6 +31,11 @@ try {
     for (const [what, start, shut] of [['the book', () => __app.ui.hasBook && __app.ui.openBook(), s => !s.book], ['the journeys', () => __app.ui.hasJourneys && __app.bus.setMode('journeys'), s => s.mode !== 'journeys'], ['the film', () => __app.engine && __app.bus.setMode('film'), s => s.mode !== 'film']]) { if (!await tab.evaluate(start).then(v => v !== false && v !== null)) continue; await nap(1500); if (shut(await look(tab))) continue; now = await back(tab); if (!now) return note('it left the page from ' + what); if (!shut(now)) note(what + ' stayed open'); }
     await card(); await nap(1000); await tab.evaluate(() => __app.ui.close()); await nap(soft ? 4000 : 1000); if (await back(tab)) note('after closing a card with its own button, it took more than one press to leave');
   });
+  for (const [look, size] of LOOKS) await tryOut('the words in every panel, ' + look, size, async (tab, note, open) => { // a word that no person wrote, alone on a line
+    await open(page); for (const [name, show] of [['everyone', () => __app.ui.openList()], ['add', () => __app.ui.openAdd()], ['related', () => __app.ui.openConnect()], ['a card', () => { const p = __app.data.PEOPLE[0]; if (p) __app.ui.openPerson(p.id); }], ['help', () => { [...document.querySelectorAll('button')].filter(b => b.getAttribute('aria-label') === 'Help').find(b => b.checkVisibility())?.click(); }], ['credits', () => { [...document.querySelectorAll('.ui-panel button')].find(b => b.textContent === 'Credits and licences')?.click(); }]]) {
+      await tab.evaluate(show); await nap(soft ? 2000 : 600); const word = await tab.evaluate(() => document.querySelector('.ui').innerText.split('\n').map(s => s.trim()).find(s => /^(undefined|null|false|true|NaN|\[object .*\])$/.test(s))); if (word) note('the word "' + word + '" stands in ' + name);
+    }
+  });
   await tryOut('saved by the browser, then opened', LOOKS[0][1], async (tab, note, open) => {
     let from = page; for (const n of [1, 2]) { // a copy of a copy must not pile up either
       await open(from); await tab.evaluate(() => { const p = __app.data.PEOPLE[0]; if (p) __app.ui.openPerson(p.id); }); await nap(800);

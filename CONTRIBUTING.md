@@ -20,6 +20,7 @@ npm ci
 npm test
 npm run build       # then open dist/living-tree.html
 npm run check       # opens it in Chrome and looks for errors
+npm run check:family # opens it the way a website does, and adds to the tree as a family would
 ```
 
 Open the page with `#make`, `#explore`, `#film` or `#journeys` at the end of its address to go straight there.
@@ -38,7 +39,7 @@ Open the page with `#make`, `#explore`, `#film` or `#journeys` at the end of its
 
 1. For anything large, open an issue first so we can talk about it.
 2. Keep it to one thing, and match the style of the file you are in.
-3. Run `npm test`, `npm run build` and `npm run check`.
+3. Run `npm test`, `npm run build`, `npm run check` and `npm run check:family`.
 4. Look at it in a real browser, on a wide screen and at the size of a phone. A picture made with the example family helps a lot.
 
 By sending a change you agree that it is shared under the [MIT licence](LICENSE).

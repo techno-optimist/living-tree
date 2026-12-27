@@ -1,5 +1,5 @@
 // Everyone, as a plain list. The way in for anyone who cannot use the tree.
-import {PEOPLE, BY_ID, HOME, PARTNER, childrenOf, parentsOf, spousesOf} from '../data.js';
+import {everyone, BY_ID, HOME, PARTNER, childrenOf, parentsOf, spousesOf} from '../data.js';
 import {h} from './dom.js';
 import {find} from './search.js';
 import {pretty, calledName, possessive, yearsLabel, diedYoung, hearts, heartName, heartNames} from './facts.js';
@@ -18,23 +18,23 @@ function groups() {
     const sides = []; for (const i of hearts) for (const p of parentsOf(i)) if (!where.has(p)) { const s = BY_ID.get(p).sex; where.set(p, group(possessive(heartName(i)) + ' ' + (s === 'M' ? 'father' : s === 'F' ? 'mother' : 'parent') + '’s side: ' + calledName(BY_ID.get(p)))); sides.push(p); }
     spread(sides); spread([...where.keys()]);
   }
-  const rest = group('More family'); for (const p of PEOPLE) (where.get(p.id) || rest).ids.push(p.id);
+  const rest = group('More family'); for (const p of everyone()) (where.get(p.id) || rest).ids.push(p.id);
   for (const g of all) g.ids.sort(byYear);
   return all.filter(g => g.ids.length);
 }
-export function buildList({go}) {
+export function buildList({go, gifts}) { // gifts: a button to what the family added, when a website keeps that
   return box => {
     const row = id => { const p = BY_ID.get(id); return h('li', null, h('button', {type: 'button', onclick: () => go(id)}, h('span', null, pretty(p.name)), h('small', null, yearsLabel(p)))); };
     const out = h('div', {style: 'margin-top:18px'}), say = h('p', {class: 'ui-mute', 'aria-live': 'polite', style: 'margin-top:12px'});
     const input = h('input', {type: 'search', class: 'ui-input', 'aria-label': 'Search everyone', placeholder: 'Search by name or year', autocomplete: 'off', spellcheck: 'false'});
-    const all = groups(), few = PEOPLE.length <= 24;
+    const all = groups(), count = everyone().length, few = count <= 24;
     const draw = () => {
       const q = input.value.trim();
       if (q) { const ids = find(q, 200); say.textContent = ids.length ? (ids.length === 200 ? 'The first 200 found' : ids.length + ' found') : 'No one by that name yet.'; out.replaceChildren(h('ul', {class: 'ui-rows'}, ids.map(row))); return; }
-      say.textContent = PEOPLE.length === 1 ? 'One person so far.' : PEOPLE.length.toLocaleString('en-US') + ' people, by family line. Oldest first.';
+      say.textContent = count === 1 ? 'One person so far.' : count.toLocaleString('en-US') + ' people, by family line. Oldest first.';
       out.replaceChildren(...all.map(({label, ids}) => { const d = h('details', {class: 'ui-group'}, h('summary', null, h('span', null, label), h('small', null, String(ids.length)))), fill = () => { if (d.open && !d.querySelector('ul')) d.append(h('ul', {class: 'ui-rows'}, ids.map(row))); }; d.addEventListener('toggle', fill); if (few) { d.open = true; fill(); } return d; }));
     };
     input.addEventListener('input', draw); draw();
-    box.append(h('h2', {class: 'ui-h'}, 'Everyone'), h('div', {style: 'margin-top:18px'}, input), say, out);
+    box.append(h('h2', {class: 'ui-h'}, 'Everyone'), h('div', {style: 'margin-top:18px'}, input), gifts ? h('div', {class: 'ui-acts', style: 'margin-top:12px'}, gifts) : '', say, out);
   };
 }

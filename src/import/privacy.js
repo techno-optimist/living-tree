@@ -1,6 +1,7 @@
 // Living people. When we are not sure, we treat a person as living. What is private is taken out, never only hidden. Pure.
 // This is the one rule for the whole project: the maker (findLiving and protect), the build and the page (guard) all ask here.
 import {yearSpan} from './dates.js';
+import {personId} from './added.js';
 
 export const YEARS = 110; // someone born longer ago than this has surely died
 const BLANK = {name: '', sex: 'U', birth: '', birthPlace: '', death: '', deathPlace: '', burial: '', parents: [], spouses: [], living: false, bio: '', confidence: 'high', sources: [], conflicts: []};
@@ -289,9 +290,9 @@ const others = (p, by) => { // the parents who are not shown, by the kind of lin
 // Gives {raw, left: photos left out, captions: how many had words about the living taken out, swept: how many had an address or a number taken out from under them, reads: how those words read now, pages: numbers of the book pages that name somebody living, words: ids whose story lost sentences,
 // cut: ids whose story was too long, tidy: ids whose story had an address or a number taken out, gift: the first words may name somebody living, named: the family's own words may still name them, renamed: {old id: new id}, titles: which of title, family and bookTitle name somebody living}
 export function protect(raw, {living, mode = 'names', notes = false, keepPhotos = false, known = [], now = new Date().getFullYear()} = {}) {
-  const people = raw.people || [], {tell, names, speaks, calls, scrub: mend, alive} = storyKeeper(people, living, {now, known}), lost = [], cut = [], tidy = [], ids = new Map(), used = new Set(people.map(p => p.id)), pics = new Set(); let n = 0;
-  // ids are sometimes made from names and years, so living people get a new plain one
-  for (const p of people) if (living.has(p.id) && !PLAIN_ID.test(p.id)) { let id; do id = 'living-' + ++n; while (used.has(id)); used.add(id); ids.set(p.id, id); }
+  const people = raw.people || [], {tell, names, speaks, calls, scrub: mend, alive} = storyKeeper(people, living, {now, known}), lost = [], cut = [], tidy = [], ids = new Map(), used = new Set(people.map(p => p.id)), pics = new Set();
+  // ids are sometimes made from names and years, so living people get a new plain one. It is random and never given out again: what somebody added beside it must not turn up beside a stranger
+  for (const p of people) if (living.has(p.id) && !PLAIN_ID.test(p.id)) { let id; do id = personId('living-'); while (used.has(id)); used.add(id); ids.set(p.id, id); }
   const to = i => ids.get(i) || i, by = new Map(people.map(p => [p.id, p])), about = (who, s) => speaks(s) || ((mode !== 'names' || /\d/.test(s)) && who.some(i => names(i, s)));
   // a photo stays out for everyone living who is named in it, also for those who were taken out of the tree or are missing in a newer file. A name nobody knows any more counts as living
   const wider = new Set([...by.keys(), ...known.map(p => p.id)]), shy = i => by.has(i) ? living.has(i) : alive.has(i) || !wider.has(i);

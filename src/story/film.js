@@ -6,6 +6,7 @@ import { createDirector } from './direct.js';
 import { BY_ID, CONFIG } from '../data.js';
 import { HAS_BOOK, BOOK_TITLE } from '../ui/facts.js';
 import { openMaker } from '../ui/make.js';
+import { canJoin, canKeep } from '../family/state.js';
 
 const J = () => document.getElementById('journeys');
 const tidy = s => String(s || '').replace(/\s*-{2,}\s*/g, ', ').replace(/\s*—\s*/g, ', ');
@@ -159,12 +160,13 @@ export function createFilm(host, app) {
   // the last picture: the whole tree, and a place for whoever is watching
   function finish(R, scene) {
     ended = ui.hold.disabled = true; ui.tag.classList.remove('st-on'); ui.root.classList.add('st-done');
-    const b = (label, gold, f) => h('button', { type: 'button', class: 'st-btn st-big' + (gold ? ' st-gold' : ''), onclick: f }, label), add = b('Add yourself', true, () => { bus.setMode('explore'); if (app.ui?.openAdd) app.ui.openAdd(); else bus.emit('openAdd'); });
+    const b = (label, gold, f) => h('button', { type: 'button', class: 'st-btn st-big' + (gold ? ' st-gold' : ''), onclick: f }, label), add = (canJoin || canKeep) && b(canJoin ? 'Add a person' : 'Add yourself', true, () => { bus.setMode('explore'); if (app.ui?.openAdd) app.ui.openAdd(); else bus.emit('openAdd'); });
     const extra = CONFIG.sample ? b('Make your own tree', false, () => { bus.setMode('explore'); openMaker(app); }) : HAS_BOOK ? b(BOOK_TITLE.length < 28 ? BOOK_TITLE : 'Open the book', false, () => { bus.setMode('explore'); app.ui.openBook(); }) : null;
-    const el = h('div', { class: 'st-end' }, h('h2', { class: 'st-fell st-ray' }, 'The next light is yours.'), h('p', null, 'Add your name and watch it join the tree.'), h('div', { class: extra ? null : 'st-three' }, add, extra, b('Explore the tree', false, close), b('Watch it again', false, () => go(0))));
+    const see = b('Explore the tree', !add, close), all = [add, extra, see, b('Watch it again', false, () => go(0))].filter(Boolean); // nobody is asked to add what would not be kept
+    const el = h('div', { class: 'st-end' }, h('h2', { class: 'st-fell st-ray' }, canKeep ? 'The next light is yours.' : 'The tree is still growing.'), add && h('p', null, canJoin ? 'Add a person and watch their light join the tree.' : 'Add your name and watch it join the tree.'), h('div', { class: all.length % 2 ? 'st-three' : null }, all));
     scene.append(el); show(el);
     const fit = () => { const s = picture(); engine.setInsets?.(s.p ? { top: s.top + 64, bottom: s.H - s.top - el.offsetTop + 6, right: 0 } : { top: s.top + s.H * .07, bottom: s.low + 52, right: -s.W * .34 }); };
-    fit(); engine.shot('overview', { duration: 4 }); ui.fit = fit; ui.root.classList.remove('st-idle'); awake(); add.focus({ preventScroll: true, focusVisible: false });
+    fit(); engine.shot('overview', { duration: 4 }); ui.fit = fit; ui.root.classList.remove('st-idle'); awake(); (add || see).focus({ preventScroll: true, focusVisible: false });
   }
 
   const direct = createDirector({ engine, sound, names, calm });

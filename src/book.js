@@ -1,8 +1,9 @@
 // The dedication, the family book, and the time capsule. Every word and picture in them comes from the family's own data.
 import {TREE as DATA, CONFIG, NOW} from './tree.js';
-import {PEOPLE, BY_ID} from './data.js';
+import {everyone, BY_ID} from './data.js';
 import * as store from './ui/store.js';
 import {canPaint} from './maker/picture.js';
+import {family, forgets} from './family/state.js';
 
 const str = v => typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '';
 const inPage = s => typeof s === 'string' && /^data:image\//i.test(s); // pictures live inside the page, so nothing is ever fetched
@@ -326,8 +327,8 @@ function leftPage(p) { const [a, b] = p.pics, words = p.caption || [a, b].map(g 
 const belongs = () => h('div', {class: 'lb-own'}, sprig(), h('p', null, 'This book belongs to'), h('h2', null, str(CONFIG.family) || 'Our family'), sprig());
 function rightPage(p, act) {
   const size = (p.quote + p.quote2 + p.text + p.after).length, r = h('div', {class: 'lb-half lb-r' + (size > 620 ? ' lb-longer' : size > 360 ? ' lb-long' : '') + wordy(p.title) + (p.kind ? ' lb-tp' + (p.kind === 'end' ? ' lb-end' : '') : '')}, p.kind && treeSvg(), p.title && h('h2', {dir: 'auto'}, p.title), p.year && h('p', {class: 'lb-y', dir: 'auto'}, p.year), (p.title || p.year) && sprig(), p.quote && (/^[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}]/u.test(p.quote) ? h('blockquote', {class: 'lb-q'}, h('span', {class: 'lb-oq'}, '“'), p.quote + '”') : h('blockquote', {dir: 'auto'}, '“' + p.quote + '”')), p.quote2 && h('blockquote', {dir: 'auto'}, '“' + p.quote2 + '”'), p.text.split(/\n+/).filter(t => t.trim()).map(t => h('blockquote', {dir: 'auto'}, t)), p.after && h('p', {class: 'lb-after', dir: 'auto'}, p.after), p.source && h('p', {class: 'lb-src'}, p.source));
-  if (p.capsule && p.kind !== 'end') r.append(h('button', {type: 'button', onclick: act.capsule}, 'Leave your own note'));
-  if (p.kind === 'end') r.append(act.tree ? h('button', {type: 'button', onclick: act.tree}, 'See the whole tree') : '', h('button', {type: 'button', onclick: act.capsule}, 'Open the time capsule'));
+  if (p.capsule && !forgets && p.kind !== 'end') r.append(h('button', {type: 'button', onclick: act.capsule}, 'Leave your own note'));
+  if (p.kind === 'end') r.append(act.tree ? h('button', {type: 'button', onclick: act.tree}, 'See the whole tree') : '', hasCapsule() ? h('button', {type: 'button', onclick: act.capsule}, 'Open the time capsule') : '');
   return r;
 }
 // A sheet of paper turning: it is cut into narrow upright strips, each one follows the curve of the sheet, and light and shade follow the curve too.
@@ -347,7 +348,7 @@ function bend(W, d) {
 }
 // Everyone lights up, from the oldest root to the newest leaf, then the whole tree comes back.
 function wave(app) {
-  const e = app.engine, ids = PEOPLE.slice().sort((a, b) => a.year - b.year).map(p => p.id), steps = 26; let k = 0, over = false;
+  const e = app.engine, ids = everyone().sort((a, b) => a.year - b.year).map(p => p.id), steps = 26; let k = 0, over = false;
   const line = h('div', {class: 'lb-line lb-wipe', role: 'status'}, 'Every light is someone in your family.'); document.body.append(line);
   const stop = clear => { if (over) return; over = true; clearInterval(t); off.forEach(f => f?.()); line.classList.add('lb-out'); setTimeout(() => line.remove(), clear ? 1150 : 0); if (clear) { e.highlight(null); e.setLabels('auto'); } }, off = [app.bus.on('select', () => stop(false)), app.bus.on('mode', () => stop(true)), app.bus.on('kin', () => stop(false))];
   e.setLabels('none'); e.shot('overview', {duration: 3}); const t = setInterval(() => { k++; if (k <= steps) e.highlight(ids.slice(0, Math.ceil(ids.length * k / steps)), {deep: true}); else if (k === steps + 22) stop(true); }, 260);
@@ -413,19 +414,20 @@ export function openBook(app) {
 // A note waits a hundred years from the day it is sealed.
 const WAIT = 100, UNTIL = Math.max(NOW, new Date().getFullYear()) + WAIT;
 const opens = n => { const d = new Date(n.date); if (isNaN(d)) return new Date(UNTIL, 0, 1); d.setFullYear(d.getFullYear() + WAIT); return d; };
+export const hasCapsule = () => !forgets || store.notes().length > 0; // where nothing can be kept, letters can only be read
 let draft = {who: '', note: ''}; // an unsealed letter is kept if the capsule is closed by accident
 export function openCapsule(app) {
   style(); hurry = true; letterMade().then(() => { hurry = false; }); const calm = app.bus.state.reduced, list = h('ul', {class: 'lb-notes'}), who = h('input', {maxlength: 60, autocomplete: 'off'}), note = h('textarea', {maxlength: 2000}), say = h('p', {role: 'status', class: 'lb-say'});
-  const paint = () => list.replaceChildren(...store.notes().map(n => { const text = h('p', {style: 'white-space:pre-wrap;margin:10px 0 0', hidden: new Date() < opens(n)}, n.text); return h('li', null, h('span', {class: 'lb-wax', 'aria-hidden': 'true'}), h('b', null, 'From ' + n.from), ', sealed ' + n.date + ', to open in ' + opens(n).getFullYear(), h('br'), h('button', {type: 'button', onclick: e => { text.hidden = !text.hidden; e.target.textContent = text.hidden ? 'Open early' : 'Seal it again'; }}, text.hidden ? 'Open early' : 'Seal it again'), h('button', {type: 'button', onclick: e => { if (e.target.dataset.sure) { store.dropNote(n.id); paint(); } else { e.target.dataset.sure = 1; e.target.textContent = 'Tap again to remove'; } }}, 'Remove'), text); }));
+  const paint = () => list.replaceChildren(...store.notes().map(n => { const text = h('p', {style: 'white-space:pre-wrap;margin:10px 0 0', hidden: new Date() < opens(n)}, n.text); return h('li', null, h('span', {class: 'lb-wax', 'aria-hidden': 'true'}), h('b', null, 'From ' + n.from), ', sealed ' + n.date + ', to open in ' + opens(n).getFullYear(), h('br'), h('button', {type: 'button', onclick: e => { text.hidden = !text.hidden; e.target.textContent = text.hidden ? 'Open early' : 'Seal it again'; }}, text.hidden ? 'Open early' : 'Seal it again'), !forgets && h('button', {type: 'button', onclick: e => { if (e.target.dataset.sure) { store.dropNote(n.id); paint(); } else { e.target.dataset.sure = 1; e.target.textContent = 'Tap again to remove'; } }}, 'Remove'), text); }));
   const sheet = h('label', null, 'Your note', note);
   // the letter folds itself up and a wax seal is pressed on it
   const press = () => { if (calm) return; sheet.querySelector('.lb-fold')?.remove(); const a = h('b'), b = h('b'), s = h('span', {class: 'lb-wax'}), f = h('div', {class: 'lb-fold', 'aria-hidden': 'true', style: 'height:' + note.offsetHeight + 'px'}, a, b, s); sheet.append(f); const e = 'cubic-bezier(.4,0,.2,1)';
     a.animate([{transform: 'rotateX(92deg)', opacity: 0}, {opacity: 1, offset: .12}, {transform: 'none', opacity: 1}], {duration: 520, easing: e, fill: 'both'}); b.animate([{transform: 'rotateX(-92deg)', opacity: 0}, {opacity: 1, offset: .12}, {transform: 'none', opacity: 1}], {duration: 560, delay: 380, easing: e, fill: 'both'});
     s.animate([{transform: 'translateY(-46px) scale(1.9)', opacity: 0}, {transform: 'none', opacity: 1, offset: .62}, {transform: 'scale(.965)', opacity: 1, offset: .78}, {transform: 'none', opacity: 1}], {duration: 620, delay: 900, easing: 'cubic-bezier(.5,0,.7,.6)', fill: 'both'}); setTimeout(() => app.sound?.chime?.(4), 1290);
     f.animate([{opacity: 1, transform: 'none'}, {opacity: 0, transform: 'translateY(26px)'}], {duration: 600, delay: 2900, easing: 'ease-in', fill: 'forwards'}).onfinish = () => f.remove(); };
-  const seal = () => { const f = who.value.trim(), t = note.value.trim(); if (!t || !f) { say.textContent = f ? 'Write a note first.' : 'Add your name first.'; (f ? note : who).focus(); return; } const kept = store.addNote(f, t); note.value = draft.note = ''; paint(); if (calm) app.sound?.chime?.(4); press(); say.textContent = kept ? 'Sealed until ' + UNTIL + '. Save a copy so your note travels with the tree.' : 'Sealed, but this browser cannot remember it. Save a copy now to keep it.'; };
-  const el = h('div', {class: 'lb lb-cap', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'The time capsule'}, h('div', {class: 'lb-card'}, h('h2', null, 'The time capsule'), h('div', {class: 'lb-pen', 'aria-hidden': 'true'}), h('p', null, 'Write to the family who will come after you. Tell them something small and true about today. Your note is sealed for a hundred years, until ' + UNTIL + '.'), h('label', null, 'Your name', who), sheet, say,
-    h('div', {class: 'lb-row'}, h('button', {type: 'button', class: 'lb-gold', onclick: seal}, 'Seal my note'), h('button', {type: 'button', onclick: () => store.saveCopy()}, 'Save a copy for the family'), h('button', {type: 'button', onclick: () => shut()}, 'Close')), list)), shut = trap(el, () => shut());
+  const seal = () => { const f = who.value.trim(), t = note.value.trim(); if (!t || !f) { say.textContent = f ? 'Write a note first.' : 'Add your name first.'; (f ? note : who).focus(); return; } const kept = store.addNote(f, t); note.value = draft.note = ''; paint(); if (calm) app.sound?.chime?.(4); press(); say.textContent = kept ? 'Sealed until ' + UNTIL + (family.on ? '. Save your tree so your note stays with it.' : '. Save a copy so your note travels with the tree.') : 'Sealed, but this browser cannot remember it. Save a copy now to keep it.'; };
+  const el = h('div', {class: 'lb lb-cap', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'The time capsule'}, h('div', {class: 'lb-card'}, h('h2', null, 'The time capsule'), h('div', {class: 'lb-pen', 'aria-hidden': 'true'}), forgets ? h('p', null, 'Letters to the family who will come after you. Each one is sealed for a hundred years.') : [h('p', null, 'Write to the family who will come after you. Tell them something small and true about today. Your note is sealed for a hundred years, until ' + UNTIL + '.'), h('label', null, 'Your name', who), sheet, say],
+    h('div', {class: 'lb-row'}, !forgets && h('button', {type: 'button', class: 'lb-gold', onclick: seal}, 'Seal my note'), !forgets && !family.on && h('button', {type: 'button', onclick: () => store.saveCopy()}, 'Save a copy for the family'), h('button', {type: 'button', class: 'lb-close', onclick: () => shut()}, 'Close')), list)), shut = trap(el, () => shut());
   who.value = draft.who; note.value = draft.note; who.oninput = () => { draft.who = who.value; }; note.oninput = () => { draft.note = note.value; };
-  document.body.append(el); paint(); who.focus();
+  document.body.append(el); paint(); (forgets ? el.querySelector('.lb-close') : who).focus();
 }

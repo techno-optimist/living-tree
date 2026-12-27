@@ -56,7 +56,7 @@ const CSS = `
 .st-end{position:absolute;left:var(--side);top:calc(50% - 56px);transform:translateY(-50%);width:min(34vw,560px);opacity:0;transition:opacity 1.6s;pointer-events:auto}.st-end.st-on{opacity:1}
 .st-end::before{content:"";position:absolute;z-index:-1;inset:-40vh -16vw -40vh calc(var(--side)*-1);background:linear-gradient(90deg,rgba(4,7,8,.84),rgba(4,7,8,.68) 40%,rgba(4,7,8,.26) 74%,rgba(4,7,8,0));pointer-events:none}
 .st-end>*{animation:st-rise 1.4s calc(.25s + var(--i,0)*.18s) cubic-bezier(.15,.7,.2,1) both}.st-end p{--i:1.5}.st-end div{--i:2.6}
-.st-end h2{font-size:clamp(46px,min(6.6vw,13.5vh),132px);line-height:.96;text-wrap:balance;padding-bottom:.2em}.st-end p{text-wrap:balance;margin:.5em 0 1.4em;font-size:clamp(20px,1.6vw,31px);color:#e6dfcb}.st-end div{display:grid;gap:14px;justify-items:stretch}
+.st-end h2{font-size:clamp(46px,min(6.6vw,13.5vh),132px);line-height:.96;text-wrap:balance;padding-bottom:.2em}.st-end p{text-wrap:balance;margin:.5em 0 1.4em;font-size:clamp(20px,1.6vw,31px);color:#e6dfcb}.st-end div{display:grid;gap:14px;justify-items:stretch}.st-end h2+div{margin-top:18px}
 @media (min-aspect-ratio:1/1){.st-end{width:min(42vw,660px)}.st-end div{grid-template-columns:1fr 1fr}.st-end .st-big{min-height:64px;padding:10px 22px}}
 @media (min-aspect-ratio:1/1) and (max-height:700px){.st-end h2{font-size:clamp(30px,11vh,72px)}.st-end p{margin:.1em 0 .7em;font-size:20px}.st-end div{gap:10px}.st-done{--low:84px}.st-end .st-big{min-height:48px;padding:6px 14px;font-size:18px}}
 

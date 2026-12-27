@@ -130,7 +130,8 @@ test('first names only: the last name is never the one that stays', () => {
 });
 test('added ids that say nothing are kept, older ones with a name in them are renamed', () => {
   const plain = 'added-k3j9x2m4q8zt', old = 'added-tess-moss-4k2j9x', t = readTree({config: {made: 1, settled: {abc123: plain, d4: old, e5: 'gone', 'added-tess': 'x', f6: 5}}, people: [{id: plain, name: 'Bo Moss', living: true, parents: [old]}, {id: old, name: 'Tess Moss', living: true}]}); assert.deepEqual(t.config.settled, {abc123: plain, d4: old, e5: ''});
-  const o = protect(t, {living: new Set([plain, old])}); assert.deepEqual(o.renamed, {[old]: 'living-1'}); assert.deepEqual(o.raw.people.map(p => p.id), [plain, 'living-1']); assert.deepEqual(o.raw.people[0].parents, ['living-1']); assert.deepEqual(o.raw.config.settled, {abc123: plain, d4: 'living-1', e5: ''});
+  const go = () => protect(t, {living: new Set([plain, old])}), o = go(), id = o.renamed[old]; assert.match(id, /^living-\d{12}$/); assert.deepEqual(o.renamed, {[old]: id}); assert.deepEqual(o.raw.people.map(p => p.id), [plain, id]); assert.deepEqual(o.raw.people[0].parents, [id]); assert.deepEqual(o.raw.config.settled, {abc123: plain, d4: id, e5: ''});
+  assert.notEqual(go().renamed[old], id); assert.deepEqual(protect(o.raw, {living: new Set([plain, id])}).renamed, {}); // never given out twice, and kept from then on
   const w = createWork(); w.begin(t); const {settled} = w.compose().raw.config, now = settled.d4; assert.match(now, /^added-[a-z0-9]{12,}$/); assert.deepEqual(settled, {abc123: plain, d4: now, e5: '', [hash(old)]: now}); // the maker gives them an id that is never used again
 });
 test('the last guard keeps the kind of a link only between people who have died', () => {

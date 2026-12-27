@@ -1,5 +1,5 @@
 // "How are we related?" Pick two people, by name or by touching the tree.
-import {PEOPLE, BY_ID, NOW, yr} from '../data.js';
+import {PEOPLE, everyone, BY_ID, NOW, yr} from '../data.js';
 import * as bus from '../bus.js';
 import {relation, stepWord} from '../kin.js';
 import {h, btn} from './dom.js';
@@ -7,7 +7,7 @@ import {makeSearch} from './search.js';
 import {pretty, yearsLabel, cap, diedYoung, calledName} from './facts.js';
 
 export function surprise() { // two people with a story worth tracing
-  const pool = PEOPLE.filter(p => p.confidence !== 'low' && !diedYoung(p) && !(+yr(p.death) > NOW - 7)), kin = pool.filter(p => p.line !== 'side' || p.added), near = kin.length ? kin : pool, one = a => a[Math.floor(Math.random() * a.length)]; let best = null, top = -1;
+  const pool = everyone().filter(p => p.confidence !== 'low' && !diedYoung(p) && !(+yr(p.death) > NOW - 7)), kin = pool.filter(p => p.line !== 'side' || p.added), near = kin.length ? kin : pool, one = a => a[Math.floor(Math.random() * a.length)]; let best = null, top = -1;
   if (pool.length < 2) return null;
   for (let i = 0; i < 40; i++) {
     const a = one(near).id, b = one(pool).id; if (a === b) continue; const r = relation(a, b); if (!r) continue; const n = r.path.length;

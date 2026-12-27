@@ -176,6 +176,8 @@ export async function createEngine(host){
   const lv=makeLeaves(U,leafList(i,18,1.15));scene.add(lv);addMeshes.push(lv);pTex.needsUpdate=lTex.needsUpdate=true;
   if(go){const rel=[pos[i],...par.map(posn),...sp.map(posn),...sib.slice(0,5).map(posn)].filter(q=>q.distanceTo(pos[i])<18);const b=bestAngle(i,rel,insets());b.t.lerp(pos[i],.35);fly({t:b.t,th:b.th,ph:b.ph+.03,d:clamp(b.d,17,46)},2.2)}
   return new Promise(res=>{const land=()=>{pB[i]=4;settling=3.5;fx.ping(pos[i],[.75,1,.85],8);fx.ping(pos[i],[1,.85,.55],4.5);if(!reduced())fx.spark(pos[i],110,6.5);for(const k of[...par,...sp])pB[k]=1.8;labels.poke()};star={i,mk,t:reduced()?3.2:-1,T:3.1,land,landed:false,finish(){pData[i*4+2]=1;mk.forEach(k=>lData[k*4+1]=1);pTex.needsUpdate=lTex.needsUpdate=true;fx.set(1,null,0,0,0);star=null;res(true)}}})}
+ // Taken back: the light, its limbs and its name go out, or come on again. Nobody else moves
+ function hide(id,gone=true){const i=I(id);if(i<0)return;if(star?.i===i)star.finish();if(gone&&fresh===i)fresh=-1;pData[i*4+2]=gone?0:1;for(let k=0;k<nL;k++){const l=L.limbs[k],own=l.fam?l.fam.includes(i)&&l.fam.every(c=>PEOPLE[c].gone||c===i):l.b===i||l.a===i&&!(l.b>=0);if(own)lData[k*4+1]=gone?0:1}pTex.needsUpdate=lTex.needsUpdate=true;settling=2;labels.poke()}
  function stepStar(dt){const s=star;if(!s)return;s.t+=dt;if(s.t<0)return;const u=Math.min(1,s.t/s.T),e=u*u*(1.6-.6*u),g=clamp((s.t-s.T+1.25)/1.3,0,1);for(const k of s.mk)lData[k*4+1]=soft(g)*1.001;lTex.needsUpdate=true;
   if(u<1){const P=pos[s.i],M=camera.matrixWorld.elements,D=cam.d,from=new V3(P.x-M[0]*D*.4,P.y+D*.27,P.z-M[2]*D*.4),c=from.clone().lerp(P,.55);c.y+=D*.06;const p=from.multiplyScalar((1-e)*(1-e)).addScaledVector(c,2*(1-e)*e).addScaledVector(P,e*e);fx.set(1,p,1.7+e,0,.35+.9*Math.min(1,u*3),[.78,.95,.86],28);fx.spark(p,3,1);return}
   if(!s.landed){s.landed=true;s.land();fx.set(1,null,0,0,0)}const v=clamp((s.t-s.T)/.7,0,1);pData[s.i*4+2]=v<1?1-Math.pow(1-v,3)*Math.cos(v*5):1;pTex.needsUpdate=true;if(v>=1&&s.t>s.T+1)s.finish()}
@@ -205,7 +207,7 @@ export async function createEngine(host){
  on(canvas,'webglcontextlost',e=>e.preventDefault());on(canvas,'webglcontextrestored',()=>{resize();start()});
  resize();setU(drawn(NOW));await shot('overview',{duration:0});renderer.compile(scene,camera);start();
 
- return{flyTo,frame,shot,dissolve,freeze(v){frozen=!!v},setCalm(v){easy=!!v;if(easy)Object.assign(still,{r:cam.r,b:cam.b,tp:cam.tp});else{cutNext=false;clearTimeout(cutTimer);uncover(.8)}},setYear,growTo,getYear:()=>real(U.uYear.value),highlight,addPerson,
+ return{flyTo,frame,shot,dissolve,freeze(v){frozen=!!v},setCalm(v){easy=!!v;if(easy)Object.assign(still,{r:cam.r,b:cam.b,tp:cam.tp});else{cutNext=false;clearTimeout(cutTimer);uncover(.8)}},setYear,growTo,getYear:()=>real(U.uYear.value),highlight,addPerson,hide,
   setOrbit(v){orbitOn=!!v;idle=v?3:0},setInteractive(v){interactive=!!v;canvas.style.pointerEvents=v?'':'none';canvas.tabIndex=v?0:-1;ptr.clear();if(!v)hover=-1},setLabels:m=>labels.setMode(m),
   screenPos(id){const i=I(id);if(i<0)return{x:0,y:0,visible:false};const s=labels.project(i,U.uTime.value);return{x:s.x,y:s.y,visible:s.on&&alive(i)}},
   setInsets(o){override=o?{...o,mode:bus.state.mode}:null;settleInsets();if(flight?.to&&!flight.calm){const n=insets();flight.to.r=n.right||0;flight.to.b=n.bottom||0;flight.to.tp=n.top||0}},setQuality,

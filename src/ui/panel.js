@@ -37,16 +37,18 @@ export function createPanel(root, onGone, onRoom = () => {}) {
   el.addEventListener('wheel', () => { if (sheet() && half) snap(false); }, {passive: true});
   // Below the middle of the screen nobody can see where the keyboard is, so Tab and the scroll keys make the sheet tall. A finger never does.
   let tab = false; addEventListener('keydown', e => { if (e.key === 'Tab') { tab = true; setTimeout(() => { tab = false; }); } }, true);
-  el.addEventListener('focusin', e => { if (!sheet() || !half) return; if (e.target.matches('input')) snap(false); else if (tab && e.target !== scroll && scroll.contains(e.target)) { snap(false); e.target.scrollIntoView({block: 'nearest'}); } });
+  el.addEventListener('focusin', e => { if (!sheet() || !half) return; if (e.target.matches('input,textarea')) snap(false); else if (tab && e.target !== scroll && scroll.contains(e.target)) { snap(false); e.target.scrollIntoView({block: 'nearest'}); } });
   scroll.addEventListener('keydown', e => { if (sheet() && half && (['PageDown', 'End'].includes(e.key) || e.target === scroll && ['ArrowDown', ' '].includes(e.key))) snap(false); });
   // A phone's keyboard lies over the page without saying so. The box being typed in moves up, and its answers stop where the keyboard starts.
   const full = {}, eye = window.visualViewport, lift = () => { // some browsers make the whole page shorter instead, so the tallest height seen at this width is kept
-    const t = document.activeElement, kb = (full[innerWidth] = Math.max(full[innerWidth] || 0, innerHeight)) - eye.height * eye.scale, up = kb > 120 && scroll.contains(t) && t.matches('input'), set = (k, v) => v ? el.style.setProperty(k, Math.round(v) + 'px') : el.style.removeProperty(k); set('--kb', up && scroll.clientHeight); if (!up) return set('--room');
+    const t = document.activeElement, kb = (full[innerWidth] = Math.max(full[innerWidth] || 0, innerHeight)) - eye.height * eye.scale, up = kb > 120 && scroll.contains(t) && t.matches('input,textarea'), set = (k, v) => v ? el.style.setProperty(k, Math.round(v) + 'px') : el.style.removeProperty(k); set('--kb', up && scroll.clientHeight); if (!up) return set('--room');
     const top = el.offsetTop + scroll.offsetTop - scrollY, down = () => t.getBoundingClientRect().top - scroll.getBoundingClientRect().top; // where the sheet will be once it has slid up
     scroll.scrollTop += down() - Math.max(0, -top) - 28; set('--room', Math.max(120, eye.height - top - down() - t.offsetHeight - 18));
   };
   if (eye) { lift(); eye.addEventListener('resize', lift); el.addEventListener('focusin', () => setTimeout(lift, 60)); }
   addEventListener('resize', () => { if (name) { snap(sheet() && half); room(); } });
   el.inert = true; root.append(el);
-  return {el, open, close, tall: () => snap(false), half: () => { if (name && sheet()) { scroll.scrollTop = 0; snap(true); } }, get name() { return name; }};
+  // Brings something inside the panel into view. In half height the panel goes on below the screen, so it is made tall first
+  function show(e) { if (!name) return; snap(false); const a = scroll.getBoundingClientRect(), b = e.getBoundingClientRect(), top = a.top + 16, low = a.bottom - 24; if (b.top < top || b.height > low - top) scroll.scrollTop += b.top - top; else if (b.bottom > low) scroll.scrollTop += b.bottom - low; }
+  return {el, open, close, show, tall: () => snap(false), half: () => { if (name && sheet()) { scroll.scrollTop = 0; snap(true); } }, get name() { return name; }};
 }

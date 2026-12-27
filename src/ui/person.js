@@ -19,7 +19,7 @@ const TONES = [[1600, '255,140,66'], [1780, '255,176,92'], [1875, '255,214,150']
 const spark = p => h('div', {class: 'ui-spark', 'aria-hidden': 'true', style: '--tone:' + TONES.find(t => p.year <= t[0])[1]});
 const SURE = p => p.added ? 'Added by the family. It has not been checked against records.' : p.confidence === 'high' && !p.sources?.length ? 'No records are listed for this person yet.' : TRUST[p.confidence] || TRUST.medium;
 
-export function personCard(id, {go, connect, zoom, remove}) {
+export function personCard(id, {go, connect, zoom, remove, gifts}) { // gifts(id): what the family added, and the buttons to add more
   return box => {
     const p = BY_ID.get(id), img = portrait(id), pics = photosOf(id), fam = h('div', {class: 'ui-fam'}), quiet = p.living;
     const row = (title, ids, note) => ids.length && fam.append(h('div', null, h('h4', null, title), h('div', {class: 'ui-chips'}, ids.map(i => chip(i, go, note?.(i))))));
@@ -42,6 +42,7 @@ export function personCard(id, {go, connect, zoom, remove}) {
         h('div', null, h('h2', {class: 'ui-h'}, pretty(p.name)), h('p', {class: 'ui-years'}, quiet && !p.added ? 'Private' : cap(yearsLabel(p))), age && h('p', {class: 'ui-age'}, age))),
       h('p', {class: 'ui-kin'}, (hearts.includes(id) ? ['At the heart of this tree', ...kin] : kin).map(k => h('b', null, k + '.'))),
       !quiet && p.bio ? h('p', {class: 'ui-story ui-bio' + (p.bio.length < 140 ? ' ui-short' : '')}, p.bio) : '',
+      ...(gifts?.(id) || []),
       connect ? h('div', {class: 'ui-acts'}, aim && btn('Trace the light to ' + heartName(aim), () => connect(id, aim), {icon: 'star', class: 'ui-line'}), PEOPLE.length > 1 && btn('Compare with someone', () => connect(id, null), {icon: 'link', class: 'ui-line'})) : '',
       pics.length ? h('section', {class: 'ui-sec'}, h('h3', null, pics.length === 1 ? 'Photo' : 'Photos'), h('div', {class: 'ui-photos'}, pics.map((g, i) => h('button', {type: 'button', 'aria-label': 'See larger: ' + (g.caption || 'photo'), onclick: () => zoom(pics, i)}, h('img', {src: g.src, alt: '', loading: 'lazy'}))))) : '',
       fam.children.length ? h('section', {class: 'ui-sec'}, h('h3', null, 'Family'), fam) : '',
@@ -49,7 +50,7 @@ export function personCard(id, {go, connect, zoom, remove}) {
       quiet && !p.added ? h('p', {class: 'ui-sec ui-mute'}, 'We only show names and family links for people who may be living.') : h('section', {class: 'ui-sec'}, h('h3', null, 'How sure are we?'), h('p', null, SURE(p))),
       !quiet && p.conflicts?.length ? h('section', {class: 'ui-sec'}, h('h3', null, 'Where the records disagree'), h('ul', {class: 'ui-src'}, p.conflicts.map(c => h('li', null, String(c))))) : '',
       !quiet && p.sources?.length ? h('details', {class: 'ui-sec'}, h('summary', null, 'Where this came from (' + p.sources.length + ')'), h('ul', {class: 'ui-src'}, p.sources.map(s => h('li', null, /^https?:\/\//.test(s.url || '') ? h('a', {href: s.url, target: '_blank', rel: 'noopener noreferrer'}, s.title || s.url) : s.title || s.url || String(s))))) : '',
-      p.added && remove ? h('div', {class: 'ui-acts'}, btn('Remove from the tree', () => remove(id), {class: 'ui-line'})) : '');
+      p.added && !p.family && remove ? h('div', {class: 'ui-acts'}, btn('Remove from the tree', () => remove(id), {class: 'ui-line'})) : '');
   };
 }
 

@@ -1,5 +1,5 @@
 // The river of time: narrow at the first of us, wide today. Its width is how many of us had been born.
-import {PEOPLE, NOW} from '../data.js';
+import {everyone, NOW} from '../data.js';
 import {START, tidyYears} from '../engine/time.js';
 import * as bus from '../bus.js';
 import {h, btn, icon} from './dom.js';
@@ -9,8 +9,8 @@ export const Y0 = START, Y1 = NOW; const PAD = 22, SPAN = Y1 - Y0;
 export function createRiver({engine}) {
   let counts, births, total, playing = 0, year = Y1, wanted = null, frame = 0, rest = 0, capAt = 0, W = 0, curve, own = false, held = false;
   function tally() {
-    counts = new Array(Y1 - Y0 + 1).fill(0); births = new Map(); total = PEOPLE.length;
-    for (const p of PEOPLE) {
+    counts = new Array(Y1 - Y0 + 1).fill(0); births = new Map(); const all = everyone(); total = all.length;
+    for (const p of all) {
       counts[Math.min(Y1, Math.max(Y0, Math.round(p.year))) - Y0]++;
       if (!p.living && !p.added && !p.yearIsGuess && p.confidence !== 'low' && p.line !== 'side') { const o = births.get(p.year); if (!o || p.line === 'trunk') births.set(p.year, p); }
     }

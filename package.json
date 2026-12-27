@@ -1,6 +1,6 @@
 {
   "name": "living-tree",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Turn your family tree into a living tree of light. One offline web page, made in your browser.",
   "private": true,
   "type": "module",
@@ -8,6 +8,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "check": "node scripts/check-page.mjs",
+    "check:family": "node scripts/check-family.mjs",
     "test": "node --test",
     "sample": "node scripts/make-sample.mjs",
     "import": "node scripts/import.mjs",

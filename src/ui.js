@@ -14,7 +14,9 @@ import {buildList} from './ui/list.js';
 import {youAre, calledName, firstName, pretty, hearts, heartName, heartNames, HAS_BOOK, HAS_JOURNEYS, BOOK_TITLE} from './ui/facts.js';
 import {openMaker} from './ui/make.js';
 import * as store from './ui/store.js';
-import {openBook, openCapsule} from './book.js';
+import {openBook, openCapsule, hasCapsule} from './book.js';
+import {createFamily} from './family/screens.js';
+import {family, canJoin, canKeep, forgets, canMake} from './family/state.js';
 
 const MAKE = CONFIG.sample ? 'Make your own' : 'Change this tree'; // the same words here, on the first page and in Make your own
 
@@ -29,25 +31,31 @@ export function createUI(host, app) {
   const zoom = (pics, i) => { shut = lightbox(root, pics, i, go); };
 
   // ---- panels ----
-  const panel = createPanel(root, name => { if (name === 'person') { showing = null; trailBack = []; if (S.selected) bus.select(null); } }, room => engine.setInsets?.(room));
+  const panel = createPanel(root, name => { if (['person', 'give', 'gave'].includes(name)) { showing = null; trailBack = []; if (S.selected) bus.select(null); } }, room => engine.setInsets?.(room));
   const river = createRiver({engine});
   const connect = createConnect({engine, fly, half: () => panel.half()});
   const openConnect = (a, b) => { doneHint(); endParty(); if (S.selected) bus.select(null); river.stop(); if (river.year < NOW) river.today(); panel.open('connect', {label: 'How are we related?', build: connect.build(a, b), tall: false}); };
   const add = createAdd({panel, go, welcome, changed: () => {}});
+  // people who came from the family, or were taken back, while the tree is open
+  const gifts = !family.on ? null : createFamily({panel, go, zoom, changed({came, left}) {
+    if (left.includes(S.selected)) bus.select(null); if (left.includes(showing)) showing = null; trailBack = trailBack.filter(i => !left.includes(i)); for (const i of left) engine.hide(i);
+    river.refresh(); if (came.length && river.year < NOW) river.today(); came.forEach((p, k) => { engine.hide(p.id, false); engine.addPerson(p, {fly: !k}); bus.emit('personAdded', p); });
+  }});
+  const openGifts = () => { doneHint(); endParty(); river.stop(); gifts.openAll(); }, openJoin = () => { doneHint(); endParty(); river.stop(); gifts.openJoin(); };
   const openAdd = () => { doneHint(); endParty(); river.stop(); if (river.year < NOW) river.today(); panel.open('add', {label: 'Add yourself', build: add.build, tall: true}); };
-  const openList = () => { doneHint(); endParty(); panel.open('list', {label: 'Everyone', build: buildList({go}), tall: true}); };
+  const openList = () => { doneHint(); endParty(); panel.open('list', {label: 'Everyone', build: buildList({go, gifts: gifts?.button()}), tall: true}); };
   const openHelp = () => { doneHint(); endParty(); panel.open('help', {label: 'Help', build: help, tall: false}); };
   const openMake = () => { doneHint(); endParty(); river.stop(); panel.close(); openMaker(app); };
   const openCredits = () => panel.open('credits', {label: 'Credits and licences', tall: true, build: box => box.append(h('h2', {class: 'ui-h'}, 'Credits and licences'), h('pre', {tabindex: '0', style: 'white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:16px;line-height:1.5'}, document.getElementById('notices')?.textContent.trim() || 'Please see NOTICES.txt.'))});
   function help(box) {
     const ground = () => !hearts.length ? 'The oldest are the roots.' : heartNames() + (hearts.length > 1 ? ' are' : ' is') + ' at ground level.' + (hearts.some(i => parentsOf(i).length) ? ' The people before them are the roots.' : '') + (hearts.some(i => childrenOf(i).length) ? ' Everyone since is in the branches.' : '');
     const li = (a, b) => h('li', {style: 'margin-top:16px'}, h('b', null, a), h('br'), b);
-    box.append(h('h2', {class: 'ui-h'}, 'How it works'), ...(CONFIG.sample ? [] : [h('div', {class: 'ui-acts'}, btn(MAKE, openMake, {icon: 'sprout', class: 'ui-line'}), h('p', {class: 'ui-mute', style: 'flex:1 1 200px'}, 'It makes a new file. This one stays as it is.'))]), h('ul', {class: 'ui-story'}, li('Every light is a person.', 'Touch one to meet them.'), li('Up is newer, down is older.', ground()), li('Move around.', phone() ? 'Drag with one finger to turn. Pinch to come closer.' : 'Drag to turn. Scroll to come closer.'), li('Pull the river of time.', 'The tree shrinks back, then grows again.'), li('Faint lights are people we are less sure about.', 'Open one to see why.'), li('Would you rather have a list?', 'Everyone is there by name.'), li('It is all in this one page.', (globalThis.livingTreeHost ? '' : 'It works with no internet, and nothing you type is sent anywhere. ') + 'People you add stay on this device until you save a copy.'), li('The music', 'It is played live from two recorded instruments: the Salamander Grand Piano by Alexander Holm (public domain), and the harp from VSCO 2 Community Edition by Versilian Studios (CC0).')), h('div', {class: 'ui-acts'}, CONFIG.sample && btn(MAKE, openMake, {icon: 'sprout', class: 'ui-main'}), btn('Open the list', openList, {icon: 'list', class: 'ui-line'}), btn('The time capsule', () => openCapsule(app), {icon: 'star', class: 'ui-line'}), btn('Credits and licences', openCredits, {icon: 'list', class: 'ui-line'})));
+    box.append(h('h2', {class: 'ui-h'}, 'How it works'), ...(CONFIG.sample || !canMake ? [] : [h('div', {class: 'ui-acts'}, btn(MAKE, openMake, {icon: 'sprout', class: 'ui-line'}), h('p', {class: 'ui-mute', style: 'flex:1 1 200px'}, typeof globalThis.livingTreeHost?.save === 'function' ? 'Nothing is changed until you save.' : 'It makes a new file. This one stays as it is.'))]), h('ul', {class: 'ui-story'}, li('Every light is a person.', 'Touch one to meet them.'), li('Up is newer, down is older.', ground()), li('Move around.', phone() ? 'Drag with one finger to turn. Pinch to come closer.' : 'Drag to turn. Scroll to come closer.'), li('Pull the river of time.', 'The tree shrinks back, then grows again.'), li('Faint lights are people we are less sure about.', 'Open one to see why.'), li('Would you rather have a list?', 'Everyone is there by name.'), gifts && li('What the family adds', family.canAdd ? 'Open someone’s card to add to it. Everyone with a link to this tree will see it.' : 'You will find it on their cards, under “From the family”.'), !canMake && family.owner && li('Changing the tree itself', 'Go back to your trees, and choose Change there.'), !gifts && !forgets && li('It is all in this one page.', (globalThis.livingTreeHost ? '' : 'It works with no internet, and nothing you type is sent anywhere. ') + 'People you add stay on this device until you save a copy.'), li('The music', 'It is played live from two recorded instruments: the Salamander Grand Piano by Alexander Holm (public domain), and the harp from VSCO 2 Community Edition by Versilian Studios (CC0).')), h('div', {class: 'ui-acts'}, CONFIG.sample && btn(MAKE, openMake, {icon: 'sprout', class: 'ui-main'}), btn('Open the list', openList, {icon: 'list', class: 'ui-line'}), gifts && gifts.button(), hasCapsule() && btn('The time capsule', () => openCapsule(app), {icon: 'star', class: 'ui-line'}), btn('Credits and licences', openCredits, {icon: 'list', class: 'ui-line'})));
   }
   function openPerson(id) {
     if (showing && showing !== id && panel.name === 'person') { trailBack.push(showing); if (trailBack.length > 30) trailBack.shift(); }
     showing = id; const prev = trailBack.at(-1);
-    panel.open('person', {label: pretty(BY_ID.get(id).name), build: personCard(id, {go, connect: openConnect, zoom, remove: i => { const box = panel.el.querySelector('.ui-scroll > .ui-acts:last-child'); box && add.ask(i, box); }}),
+    panel.open('person', {label: pretty(BY_ID.get(id).name), build: personCard(id, {go, connect: openConnect, zoom, gifts: gifts?.card, remove: i => { const box = panel.el.querySelector('.ui-scroll > .ui-acts:last-child'); box && add.ask(i, box); }}),
       back: prev && btn(calledName(BY_ID.get(prev)), () => { trailBack.pop(); showing = null; go(prev); }, {icon: 'back', class: 'ui-back', aria: 'Back to ' + pretty(BY_ID.get(prev).name)})});
   }
   bus.on('select', id => {
@@ -58,7 +66,7 @@ export function createUI(host, app) {
     doneHint(); river.stop(); seek(false);
     if (connect.active) { connect.pick(id); queueMicrotask(() => bus.select(null)); return; }
     if (panel.name === 'add') return; // finish one thing first
-    endParty(); openPerson(id); fly(id);
+    const kept = gifts?.aside(); endParty(); openPerson(id); fly(id); kept?.(); // half a memory of somebody else is kept, and a word says so
     if (S.sound) app.sound?.chime?.(BY_ID.get(id).gen);
   });
 
@@ -70,11 +78,11 @@ export function createUI(host, app) {
   const soundBtn = cls => { const b = btn('Sound', () => bus.emit('sound', !S.sound), {icon: 'mute', class: cls, aria: 'Sound', pressed: String(!!S.sound)}); sounds.push(b); return b; };
   const paintSound = v => sounds.forEach(b => { b.setAttribute('aria-pressed', String(!!v)); b.title = v ? 'Sound is on' : 'Sound is off'; b.firstChild.replaceWith(icon(v ? 'sound' : 'mute')); if (b.lastChild.tagName === 'SPAN' && !b.lastChild.classList.contains('ui-i')) b.lastChild.textContent = v ? 'Sound on' : 'Sound off'; });
   const top = h('header', {class: 'ui-top'}, h('h1', {class: 'ui-title', style: 'margin-top:0;margin-bottom:0', title: CONFIG.title}, CONFIG.title), search.el,
-    btn('Play the film', film, {icon: 'play', class: 'ui-main ui-desk'}), HAS_JOURNEYS && btn('Journeys', trips, {icon: 'ship', class: 'ui-desk'}), HAS_BOOK && btn(BOOK_TITLE, book, {icon: 'star', class: 'ui-desk ui-named', title: BOOK_TITLE}), PEOPLE.length > 1 && btn('How are we related?', () => openConnect(), {icon: 'link', class: 'ui-desk'}), btn('Add yourself', openAdd, {icon: 'plus', class: 'ui-desk ui-k2', title: 'Add yourself'}), btn('Everyone', openList, {icon: 'list', class: 'ui-desk ui-k2', title: 'Everyone'}), !CONFIG.sample && btn(MAKE, openMake, {icon: 'sprout', class: 'ui-desk ui-k1', title: MAKE}), soundBtn('ui-desk ui-ico'), btn('Help', openHelp, {icon: 'help', class: 'ui-desk ui-ico', hideLabel: true, aria: 'Help', title: 'Help'}),
-    btn('Search', () => { seek(true); search.input.focus(); }, {icon: 'search', class: 'ui-mob', hideLabel: true, aria: 'Search'}), (() => { const b = btn('Sound', () => bus.emit('sound', !S.sound), {icon: 'mute', class: 'ui-mob', hideLabel: true, aria: 'Sound', pressed: String(!!S.sound)}); sounds.push(b); return b; })(), !CONFIG.sample && btn(MAKE, openMake, {icon: 'sprout', class: 'ui-mob', hideLabel: true, aria: MAKE}), btn('Help', openHelp, {icon: 'help', class: 'ui-mob', hideLabel: true, aria: 'Help'}), btn('Close', () => seek(false), {icon: 'close', class: 'ui-mob ui-unseek', hideLabel: true, aria: 'Close search'}));
+    btn('Play the film', film, {icon: 'play', class: 'ui-main ui-desk'}), HAS_JOURNEYS && btn('Journeys', trips, {icon: 'ship', class: 'ui-desk'}), HAS_BOOK && btn(BOOK_TITLE, book, {icon: 'star', class: 'ui-desk ui-named', title: BOOK_TITLE}), PEOPLE.length > 1 && btn('How are we related?', () => openConnect(), {icon: 'link', class: 'ui-desk'}), canJoin ? btn('Add a person', openJoin, {icon: 'plus', class: 'ui-desk ui-k2', title: 'Add a person'}) : canKeep && btn('Add yourself', openAdd, {icon: 'plus', class: 'ui-desk ui-k2', title: 'Add yourself'}), btn('Everyone', openList, {icon: 'list', class: 'ui-desk ui-k2', title: 'Everyone'}), !CONFIG.sample && canMake && btn(MAKE, openMake, {icon: 'sprout', class: 'ui-desk ui-k1', title: MAKE}), soundBtn('ui-desk ui-ico'), btn('Help', openHelp, {icon: 'help', class: 'ui-desk ui-ico', hideLabel: true, aria: 'Help', title: 'Help'}),
+    btn('Search', () => { seek(true); search.input.focus(); }, {icon: 'search', class: 'ui-mob', hideLabel: true, aria: 'Search'}), (() => { const b = btn('Sound', () => bus.emit('sound', !S.sound), {icon: 'mute', class: 'ui-mob', hideLabel: true, aria: 'Sound', pressed: String(!!S.sound)}); sounds.push(b); return b; })(), !CONFIG.sample && canMake && btn(MAKE, openMake, {icon: 'sprout', class: 'ui-mob', hideLabel: true, aria: MAKE}), btn('Help', openHelp, {icon: 'help', class: 'ui-mob', hideLabel: true, aria: 'Help'}), btn('Close', () => seek(false), {icon: 'close', class: 'ui-mob ui-unseek', hideLabel: true, aria: 'Close search'}));
   new MutationObserver(() => top.classList.toggle('ui-found', search.el.classList.contains('ui-open'))).observe(search.el, {attributes: true, attributeFilter: ['class']}); // names that were found lie over the words about the example
   const seek = v => { top.classList.toggle('ui-seek', v); if (v) doneHint(); };
-  const bottom = h('nav', {class: 'ui-bot', 'aria-label': 'Main'}, btn('Film', film, {icon: 'play'}), HAS_JOURNEYS && btn('Journeys', trips, {icon: 'ship'}), HAS_BOOK && btn('Book', book, {icon: 'star', aria: BOOK_TITLE}), PEOPLE.length > 1 && btn('Related?', () => openConnect(), {icon: 'link', aria: 'How are we related?'}), btn('Add me', openAdd, {icon: 'plus', aria: 'Add yourself'}), !(HAS_JOURNEYS && HAS_BOOK) && btn('Everyone', openList, {icon: 'list'}));
+  const bottom = h('nav', {class: 'ui-bot', 'aria-label': 'Main'}, btn('Film', film, {icon: 'play'}), HAS_JOURNEYS && btn('Journeys', trips, {icon: 'ship'}), HAS_BOOK && btn('Book', book, {icon: 'star', aria: BOOK_TITLE}), PEOPLE.length > 1 && btn('Related?', () => openConnect(), {icon: 'link', aria: 'How are we related?'}), canJoin ? btn('Add', openJoin, {icon: 'plus', aria: 'Add a person'}) : canKeep && btn('Add me', openAdd, {icon: 'plus', aria: 'Add yourself'}), (!(HAS_JOURNEYS && HAS_BOOK) || !canJoin && !canKeep) && btn('Everyone', openList, {icon: 'list'}));
   bottom.style.setProperty('--n', bottom.children.length);
   const sample = CONFIG.sample && h('aside', {class: 'ui-sample', 'aria-label': 'About this example'}, h('p', null, 'An example family. Everyone in it is made up.'), btn(MAKE, openMake, {icon: 'sprout', class: 'ui-main'}));
   const back = btn('Back to the tree', () => bus.setMode('explore'), {icon: 'back', class: 'ui-line ui-backtree'});
@@ -127,5 +135,5 @@ export function createUI(host, app) {
     else if (e.key === 'Escape') { if (party) endParty(); else if (panel.name) panel.close(); else if (hint) doneHint(); else river.stop(); }
   });
 
-  return {openBook: book, openPerson: go, openConnect, openAdd, openList, openMaker: openMake, hasBook: HAS_BOOK, hasJourneys: HAS_JOURNEYS, close: () => panel.close(), river, copyHTML: store.copyHTML, buildPage: store.buildPage, surprise: () => openConnect(...(surprise() || []))};
+  return {openBook: book, openPerson: go, openConnect, openAdd: canJoin ? openJoin : canKeep ? openAdd : () => {}, openList, openGifts: gifts && openGifts, openMaker: openMake, hasBook: HAS_BOOK, hasJourneys: HAS_JOURNEYS, close: () => panel.close(), river, copyHTML: store.copyHTML, buildPage: store.buildPage, surprise: () => openConnect(...(surprise() || []))};
 }

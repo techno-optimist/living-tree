@@ -4,6 +4,7 @@ import { Run, h, icon, show } from './run.js';
 import { addStyle } from './style.js';
 import { filmMinutes, HAS_VOICE, years } from './plan.js';
 import { HAS_BOOK, BOOK_TITLE } from '../ui/facts.js';
+import { canMake } from '../family/state.js';
 import { inPlace, place, readDate } from './words.js';
 import { TREE, CONFIG, BY_ID, HOME, childrenOf } from '../data.js';
 
@@ -66,7 +67,7 @@ export function createIntro(host, app) {
   if (HAS_BOOK) picks.push(pick('book', false, BOOK_TITLE.length < 32 ? BOOK_TITLE : 'Open the book', 'A family story, to read'));
   if (CONFIG.sample) picks.push(pick('make', false, 'Make your own', 'A tree like this, for your family'));
   // whoever was given a saved tree sees this too, so it is quiet and says that nothing here is changed
-  const change = !CONFIG.sample && h('button', { type: 'button', class: 'st-btn', style: '--i:4;display:block;width:100%;margin:8px 0 0;padding:6px 0;font-size:17px;line-height:1.3;text-align:inherit;color:#e6dfcb;text-shadow:0 0 8px #05080a,0 1px 3px #05080a', onclick: () => leave('make') }, h('span', { style: 'text-decoration:underline;text-underline-offset:4px;text-decoration-color:rgba(255,196,107,.6)' }, 'Change this tree'), h('br'), 'It makes a new file. This one stays as it is.');
+  const change = !CONFIG.sample && canMake && h('button', { type: 'button', class: 'st-btn', style: '--i:4;display:block;width:100%;margin:8px 0 0;padding:6px 0;font-size:17px;line-height:1.3;text-align:inherit;color:#e6dfcb;text-shadow:0 0 8px #05080a,0 1px 3px #05080a', onclick: () => leave('make') }, h('span', { style: 'text-decoration:underline;text-underline-offset:4px;text-decoration-color:rgba(255,196,107,.6)' }, 'Change this tree'), h('br'), 'It makes a new file. This one stays as it is.');
   const title = h('div', { class: 'st-title' }, heading(), h('p', null, family && h('span', null, family + '.'), family && ' ', h('span', null, CONFIG.sample ? 'A made-up family, to explore.' : 'Every light is one of us.')), h('div', { class: 'st-picks' + (picks.length % 2 ? '' : ' st-even') }, picks), change);
   const skip = h('button', { type: 'button', class: 'st-btn st-skip', onclick: () => finale(true) }, 'Skip');
   const root = h('div', { class: 'st st-intro' }, canvas, veil, count, title, gate, skip); host.replaceChildren(root);

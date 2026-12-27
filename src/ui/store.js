@@ -1,6 +1,7 @@
 // People added by the family. Kept on this device, and inside any saved copy of the page.
 // This runs while the page loads, before the tree is drawn, so added people grow with everyone else.
 import {PEOPLE, BY_ID, CONFIG, addPerson} from '../data.js';
+import {openFamily} from '../family/state.js';
 import {hash, addedId, cleanAdded, cleanNote, readAdded, mergeAdded, drawers, place} from '../import/added.js';
 
 // Each tree has its own drawer, so people added to one family never turn up in another.
@@ -29,6 +30,7 @@ const drawer = () => drawers(localStorage.getItem(OLD), localStorage.getItem(KEY
   const inside = readAdded(document.getElementById(TAG)?.textContent), all = mergeAdded(inside, mine), {placed, waiting} = place(all.people, i => BY_ID.has(i), CONFIG.settled);
   for (const r of all.people) first.set(r.id, r); for (const r of placed) put(r); lost = waiting; capsule = all.notes; shut = inside.gone;
 })();
+openFamily(); // what the family added on a website is laid over all of this, and is never kept here or in a saved copy
 function put(r) { records.push(r); if (!first.has(r.id)) first.set(r.id, r); return addPerson({...r, parents: [...r.parents], spouses: r.spouses.map(s => ({...s}))}); }
 // The same tree may be open in another tab, or in an older copy, so what is in the drawer now is read again and never written over.
 function keep() {
